@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "312603426534",
+    "project_id": "gobuddy-f3c27",
+    "storage_bucket": "gobuddy-f3c27.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:312603426534:android:956c594c348ac450f68527",
+        "android_client_info": {
+          "package_name": "com.treeva.gobuddy"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDorxdw5ptDLvJu-skoFz-U45Ckur3T_kE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
