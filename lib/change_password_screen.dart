@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import 'dart:convert';
+import 'login_screen.dart';
 
 class ChangePasswordScreen extends StatefulWidget {
   const ChangePasswordScreen({super.key});
@@ -10,6 +13,99 @@ class ChangePasswordScreen extends StatefulWidget {
 class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
   bool _isNewPasswordVisible = false;
   bool _isConfirmPasswordVisible = false;
+  bool _isLoading = false;
+
+  final TextEditingController _currentPasswordController = TextEditingController();
+  final TextEditingController _newPasswordController = TextEditingController();
+  final TextEditingController _confirmPasswordController = TextEditingController();
+
+  final String baseUrl = "http://192.168.0.106:5000";
+
+  @override
+  void dispose() {
+    _currentPasswordController.dispose();
+    _newPasswordController.dispose();
+    _confirmPasswordController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _changePassword() async {
+    // Validate inputs
+    if (_currentPasswordController.text.isEmpty) {
+      _showSnackBar("Please enter current password", Colors.red);
+      return;
+    }
+    if (_newPasswordController.text.isEmpty) {
+      _showSnackBar("Please enter new password", Colors.red);
+      return;
+    }
+    if (_confirmPasswordController.text.isEmpty) {
+      _showSnackBar("Please confirm new password", Colors.red);
+      return;
+    }
+
+    if (_newPasswordController.text != _confirmPasswordController.text) {
+      _showSnackBar("New passwords do not match", Colors.red);
+      return;
+    }
+
+    if (_newPasswordController.text.length < 8) {
+      _showSnackBar("Password must be at least 8 characters", Colors.red);
+      return;
+    }
+
+    if (_newPasswordController.text.contains(" ")) {
+      _showSnackBar("Password cannot contain spaces", Colors.red);
+      return;
+    }
+
+    setState(() => _isLoading = true);
+
+    try {
+      String email = LoginScreen.userEmail ?? "test@example.com";
+
+      final response = await http.post(
+        Uri.parse("$baseUrl/change_password"),
+        headers: {"Content-Type": "application/json"},
+        body: jsonEncode({
+          "email": email,
+          "current_password": _currentPasswordController.text,
+          "new_password": _newPasswordController.text,
+        }),
+      );
+
+      final data = jsonDecode(response.body);
+
+      if (response.statusCode == 200 && data["status"] == "success") {
+        _showSnackBar(data["message"], Colors.green);
+        // Clear fields
+        _currentPasswordController.clear();
+        _newPasswordController.clear();
+        _confirmPasswordController.clear();
+        // Go back after a short delay
+        Future.delayed(const Duration(milliseconds: 500), () {
+          if (mounted) Navigator.pop(context);
+        });
+      } else {
+        _showSnackBar(data["message"] ?? "Failed to change password", Colors.red);
+      }
+    } catch (e) {
+      debugPrint("Error: $e");
+      _showSnackBar("Error changing password: $e", Colors.red);
+    } finally {
+      setState(() => _isLoading = false);
+    }
+  }
+
+  void _showSnackBar(String message, Color color) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: color,
+        duration: const Duration(seconds: 3),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -91,6 +187,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
 
                       // --- CURRENT PASSWORD FIELD ---
                       _buildPasswordField(
+                        controller: _currentPasswordController,
                         label: "Current Password",
                         icon: Icons.lock_outline,
                         isObscure: true,
@@ -99,6 +196,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
 
                       // --- NEW PASSWORD FIELD ---
                       _buildPasswordField(
+                        controller: _newPasswordController,
                         label: "New Password",
                         icon: Icons.lock_outline,
                         isObscure: !_isNewPasswordVisible,
@@ -110,6 +208,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
 
                       // --- CONFIRM PASSWORD FIELD ---
                       _buildPasswordField(
+                        controller: _confirmPasswordController,
                         label: "Confirm New Password",
                         icon: Icons.lock_outline,
                         isObscure: !_isConfirmPasswordVisible,
@@ -126,19 +225,25 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                         width: double.infinity,
                         height: 55,
                         child: ElevatedButton(
-                          onPressed: () {
-                            // Add logic here
-                            Navigator.pop(context);
-                          },
+                          onPressed: _isLoading ? null : _changePassword,
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF00D2A0), // Teal/Green color
+                            backgroundColor: const Color(0xFF00D2A0),
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
                             elevation: 0,
+                            disabledBackgroundColor: Colors.grey,
                           ),
-                          child: const Text(
-                            "Update Password",
-                            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white),
-                          ),
+                          child: _isLoading
+                              ? const SizedBox(
+                                  height: 20,
+                                  width: 20,
+                                  child: CircularProgressIndicator(
+                                    valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                                  ),
+                                )
+                              : const Text(
+                                  "Update Password",
+                                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white),
+                                ),
                         ),
                       ),
                     ],
@@ -154,6 +259,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
 
   // --- REUSABLE INPUT FIELD BUILDER ---
   Widget _buildPasswordField({
+    required TextEditingController controller,
     required String label,
     required IconData icon,
     required bool isObscure,
@@ -171,16 +277,18 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
         ],
       ),
       child: TextField(
+        controller: controller,
         obscureText: isObscure,
+        enabled: !_isLoading,
         decoration: InputDecoration(
           hintText: label,
           hintStyle: const TextStyle(color: Colors.grey),
           prefixIcon: Icon(icon, color: Colors.grey),
           suffixIcon: showSuffix
               ? IconButton(
-            icon: Icon(isObscure ? Icons.toggle_off : Icons.toggle_on, color: Colors.grey, size: 30),
-            onPressed: onSuffixTap,
-          )
+                  icon: Icon(isObscure ? Icons.toggle_off : Icons.toggle_on, color: Colors.grey, size: 30),
+                  onPressed: onSuffixTap,
+                )
               : null,
           border: InputBorder.none,
           contentPadding: const EdgeInsets.symmetric(vertical: 15),

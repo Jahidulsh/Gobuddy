@@ -1,156 +1,212 @@
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import 'dart:convert';
+import 'detail_screen.dart';
+import 'chat_overlay.dart';
 
 class SearchScreen extends StatefulWidget {
-  const SearchScreen({super.key});
+  final bool isSelectionMode;
+
+  const SearchScreen({super.key, this.isSelectionMode = false});
 
   @override
   State<SearchScreen> createState() => _SearchScreenState();
 }
 
 class _SearchScreenState extends State<SearchScreen> {
-  // Logic: User kichu likhche kina track rakhar jonno variable
-  String _searchQuery = "";
+  final TextEditingController _searchController = TextEditingController();
+  List _searchResults = [];
+  bool _isLoading = false;
+  bool _hasSearched = false;
+  String _selectedCategory = "All";
+
+  final List<String> _categories = ["All", "Beach", "Hill", "City", "Forest"];
+
+  @override
+  void initState() {
+    super.initState();
+    // ✅ স্ক্রিন ওপেন হওয়ার সাথে সাথে সব ডাটা লোড করার জন্য কল করা হয়েছে
+    _fetchPlaces("");
+  }
+
+  // --- API CONNECTION ---
+  Future<void> _fetchPlaces(String query) async {
+    setState(() {
+      _isLoading = true;
+      _hasSearched = query.isNotEmpty || _selectedCategory != "All";
+    });
+
+    try {
+      // আপনার পিসির আইপি সঠিক আছে কি না নিশ্চিত হয়ে নিন
+      final url = Uri.parse('http://192.168.0.100:5000/search');
+      final response = await http.post(
+        url,
+        headers: {"Content-Type": "application/json"},
+        body: jsonEncode({
+          "query": query,
+          "category": _selectedCategory
+        }),
+      );
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        setState(() {
+          _searchResults = data['results'];
+        });
+      }
+    } catch (e) {
+      debugPrint("Error: $e");
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFF1CB5D1), Color(0xFF4CAF50)], // Gradient based on Search Global.jpg
-          ),
-        ),
-        child: SafeArea(
-          child: Column(
-            children: [
-              // --- SEARCH BAR SECTION ---
-              Padding(
-                padding: const EdgeInsets.all(20.0),
-                child: Row(
-                  children: [
-                    IconButton(
-                      icon: const Icon(Icons.arrow_back, color: Colors.black),
-                      onPressed: () => Navigator.pop(context),
-                    ),
-                    Expanded(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 15),
-                        decoration: BoxDecoration(
-                          color: Colors.white24,
-                          borderRadius: BorderRadius.circular(15),
-                        ),
-                        child: TextField(
-                          onChanged: (value) {
-                            setState(() {
-                              _searchQuery = value; // Type korle value update hobe
-                            });
-                          },
-                          decoration: const InputDecoration(
-                            icon: Icon(Icons.search, color: Colors.black54),
-                            hintText: "Search District",
-                            border: InputBorder.none,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-              // --- DYNAMIC CONTENT SECTION ---
-              Expanded(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  child: _searchQuery.isEmpty
-                      ? _buildDefaultView() // Search bar khali thakle ager UI dekhabe
-                      : _buildTrendySearchView(), // Type korle trendy search dekhabe
-                ),
-              ),
-            ],
-          ),
+      floatingActionButton: const ChatBotButton(),
+      backgroundColor: Colors.blueGrey[900],
+      appBar: AppBar(
+        title: const Text("Explore", style: TextStyle(color: Color(0xFF1CB5D1), fontWeight: FontWeight.bold, fontSize: 24)),
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        centerTitle: true,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back, color: Colors.white),
+          onPressed: () => Navigator.pop(context),
         ),
       ),
-    );
-  }
-
-  // 1. DEFAULT VIEW: Pic-e mark dewa jinish gulo (Nearby, Recent, Recommended)
-  Widget _buildDefaultView() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        // Nearby
-        ListTile(
-          leading: const CircleAvatar(backgroundColor: Colors.white24, child: Icon(Icons.location_on, color: Colors.black)),
-          title: const Text("Search places nearby", style: TextStyle(fontWeight: FontWeight.bold)),
-          subtitle: const Text("Current location - Matara", style: TextStyle(color: Colors.black54)),
-          contentPadding: EdgeInsets.zero,
-        ),
-        const SizedBox(height: 30),
-        const Text("Recently Search", style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
-        const SizedBox(height: 15),
-        _buildItemRow("Sri Dalada Maligawa, Kandy", Icons.access_time),
-        _buildItemRow("Sigiriya, Dambulla", Icons.access_time),
-
-        const SizedBox(height: 30),
-        const Text("Recommended", style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
-        const SizedBox(height: 15),
-        Row(
-          children: [
-            _buildCard("Nine Arches Bridge", "assets/bridge.jpg"),
-            const SizedBox(width: 15),
-            _buildCard("Ambuluwawa", "assets/tower.jpg"),
-          ],
-        ),
-      ],
-    );
-  }
-
-  // 2. TRENDY SEARCH VIEW: Shudhu type korle eita dekhabe
-  Widget _buildTrendySearchView() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text("Trendy Search", style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
-        const SizedBox(height: 15),
-        // Trendy result list
-        _buildItemRow("Ella Rock", Icons.trending_up),
-        _buildItemRow("Mirissa Beach", Icons.trending_up),
-        _buildItemRow("Nuwara Eliya Tea Garden", Icons.trending_up),
-        _buildItemRow("Galle Fort", Icons.trending_up),
-      ],
-    );
-  }
-
-  // --- Helper Widgets ---
-  Widget _buildItemRow(String title, IconData icon) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 15),
-      child: Row(
+      body: Column(
         children: [
-          Icon(icon, color: Colors.black54),
-          const SizedBox(width: 15),
-          Text(title, style: const TextStyle(fontSize: 16)),
-          const Spacer(),
-          const Icon(Icons.north_west, color: Colors.black54, size: 18),
+          // --- SEARCH BAR ---
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+            child: Container(
+              decoration: BoxDecoration(
+                color: Colors.white.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: const Color(0xFF1CB5D1).withOpacity(0.3)),
+              ),
+              child: TextField(
+                controller: _searchController,
+                style: const TextStyle(color: Colors.white),
+                onChanged: (val) => _fetchPlaces(val), // ইনপুট দিলেই সার্চ হবে
+                decoration: const InputDecoration(
+                  hintText: "Search destinations...",
+                  hintStyle: TextStyle(color: Colors.white54),
+                  prefixIcon: Icon(Icons.search, color: Color(0xFF1CB5D1)),
+                  border: InputBorder.none,
+                  contentPadding: EdgeInsets.symmetric(vertical: 15),
+                ),
+              ),
+            ),
+          ),
+
+          // --- CATEGORY CHIPS ---
+          SizedBox(
+            height: 60,
+            child: ListView.builder(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 15),
+              itemCount: _categories.length,
+              itemBuilder: (context, index) {
+                bool isSelected = _selectedCategory == _categories[index];
+                return Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 5),
+                  child: ChoiceChip(
+                    label: Text(_categories[index]),
+                    selected: isSelected,
+                    onSelected: (val) {
+                      setState(() => _selectedCategory = _categories[index]);
+                      _fetchPlaces(_searchController.text);
+                    },
+                    selectedColor: const Color(0xFF1CB5D1),
+                    backgroundColor: Colors.white10,
+                    labelStyle: TextStyle(color: isSelected ? Colors.white : Colors.lightBlue),
+                  ),
+                );
+              },
+            ),
+          ),
+
+          // --- RESULTS VIEW ---
+          Expanded(
+            child: _isLoading
+                ? const Center(child: CircularProgressIndicator(color: Color(0xFF1CB5D1)))
+                : _searchResults.isEmpty && _hasSearched
+                ? _buildNotFoundView()
+                : _searchResults.isEmpty && !_hasSearched
+                ? const Center(child: Text("No Data Available", style: TextStyle(color: Colors.white54)))
+                : ListView.builder(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+              itemCount: _searchResults.length,
+              itemBuilder: (context, index) {
+                final place = _searchResults[index];
+                return _buildAdvancedResultCard(place);
+              },
+            ),
+          ),
         ],
       ),
     );
   }
 
-  Widget _buildCard(String title, String img) {
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.all(10),
-        decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(20)),
-        child: Column(
-          children: [
-            ClipRRect(borderRadius: BorderRadius.circular(15), child: Image.asset(img, height: 120, width: double.infinity, fit: BoxFit.cover)),
-            const SizedBox(height: 10),
-            Text(title, style: const TextStyle(fontWeight: FontWeight.bold), textAlign: TextAlign.center),
-          ],
+  Widget _buildNotFoundView() {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const Icon(Icons.sentiment_dissatisfied, size: 80, color: Colors.orangeAccent),
+          const SizedBox(height: 10),
+          Text("No results for \"${_searchController.text}\"", style: const TextStyle(color: Colors.white70, fontSize: 16)),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAdvancedResultCard(Map place) {
+    // ✅ লোকেশন ফিক্স: মাল্টিপল কী চেক করা হচ্ছে যাতে Unknown না আসে
+    String displayLocation = place['location'] ??
+        place['location_address'] ??
+        place['address'] ??
+        "Unknown";
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 20),
+      decoration: BoxDecoration(
+        color: Colors.white.withOpacity(0.05),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: Colors.white10),
+      ),
+      child: ListTile(
+        contentPadding: const EdgeInsets.all(10),
+        onTap: () async {
+          final result = await Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (context) => DetailScreen(
+                place: place,
+                isSelectionMode: widget.isSelectionMode,
+              ),
+            ),
+          );
+
+          if (result != null) {
+            Navigator.pop(context, result);
+          }
+        },
+        leading: ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child: Container(
+            width: 60, height: 60, color: Colors.white12,
+            child: (place['image_url'] != null && place['image_url'].toString().isNotEmpty)
+                ? Image.network(place['image_url'], fit: BoxFit.cover, errorBuilder: (c, e, s) => const Icon(Icons.broken_image))
+                : const Icon(Icons.map, color: Color(0xFF1CB5D1)),
+          ),
         ),
+        title: Text(place['name'] ?? "Unknown Place", style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18)),
+        subtitle: Text("$displayLocation • ${place['category'] ?? 'General'}", style: const TextStyle(color: Colors.white54)),
+        trailing: const Icon(Icons.arrow_forward_ios, color: Color(0xFF1CB5D1), size: 18),
       ),
     );
   }

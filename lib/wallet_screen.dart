@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+// Global variable (App bondho na howa porjonto thakbe)
+double globalTotalBudget = 0.0;
+
 class WalletScreen extends StatefulWidget {
   const WalletScreen({super.key});
 
@@ -9,20 +12,30 @@ class WalletScreen extends StatefulWidget {
 
 class _WalletScreenState extends State<WalletScreen> {
   final TextEditingController _budgetController = TextEditingController();
-  double _savedBudget = 0.0;
+
+  @override
+  void initState() {
+    super.initState();
+    // Screen open hole current budget controller-e dekhabe
+    if (globalTotalBudget > 0) {
+      _budgetController.text = globalTotalBudget.toString();
+    }
+  }
 
   void _saveBudget() {
     if (_budgetController.text.isNotEmpty) {
       setState(() {
-        _savedBudget = double.parse(_budgetController.text);
+        // ✅ Global variable-e data save kora hochche
+        globalTotalBudget = double.tryParse(_budgetController.text) ?? 0.0;
       });
+
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text("Total Budget Saved Successfully!"),
           backgroundColor: Color(0xFF00D2A0),
         ),
       );
-      // Budget save korar por keyboard namiye dewa
+
       FocusScope.of(context).unfocus();
     }
   }
@@ -54,7 +67,8 @@ class _WalletScreenState extends State<WalletScreen> {
                   const Text("Current Total Budget", style: TextStyle(color: Colors.white70, fontSize: 16)),
                   const SizedBox(height: 5),
                   Text(
-                    "\$${_savedBudget.toStringAsFixed(2)}",
+                    // ✅ BDT symbol add kora hoyeche
+                    "৳ ${globalTotalBudget.toStringAsFixed(2)}",
                     style: const TextStyle(color: Colors.white, fontSize: 35, fontWeight: FontWeight.bold),
                   ),
                 ],
@@ -89,7 +103,8 @@ class _WalletScreenState extends State<WalletScreen> {
                       style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                       decoration: const InputDecoration(
                         hintText: "Enter amount (e.g. 5000)",
-                        prefixText: "\$ ",
+                        // ✅ Prefix BDT kora hoyeche
+                        prefixText: "৳ ",
                         prefixStyle: TextStyle(color: Color(0xFF3285E1), fontWeight: FontWeight.bold),
                         border: InputBorder.none,
                         contentPadding: EdgeInsets.symmetric(vertical: 20),

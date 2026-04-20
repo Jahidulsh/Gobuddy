@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'dart:async';
-import 'search_screen.dart'; // Import SearchScreen to use Discover feature
-
-// Activity Model to store name and cost
+import 'search_screen.dart';
+import 'package:http/http.dart' as http;
+import 'dart:convert';
+import 'login_screen.dart';
+import 'chat_overlay.dart';
 class Activity {
   String name;
   double cost;
@@ -21,8 +23,9 @@ class ItineraryScreen extends StatefulWidget {
 }
 
 class _ItineraryScreenState extends State<ItineraryScreen> {
-  // Map to store list of activities for each day
+  // ✅ Map to store list of activities for each day
   final Map<int, List<Activity>> _dayPlans = {};
+  bool _isSaving = false;
 
   // Animated Background Variables
   List<Color> _colorList = [const Color(0xFF1CB5D1), const Color(0xFF4CAF50)];
@@ -33,7 +36,6 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
   void initState() {
     super.initState();
     _initializeData();
-    // Background Animation Timer
     Timer.periodic(const Duration(seconds: 3), (timer) {
       if (mounted) {
         setState(() {
@@ -52,61 +54,72 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
     }
   }
 
-  // Calculate total cost for a specific day
   double _calculateDayTotal(int dayNumber) {
     return _dayPlans[dayNumber]!.fold(0, (sum, item) => sum + item.cost);
   }
 
-  // --- LOGIC: DISCOVER/SEARCH AND ADD ---
+  // --- LOGIC: ADD ACTIVITIES ---
   void _searchAndAddActivity(int dayNumber) async {
-    // Navigate to SearchScreen and wait for result
     final result = await Navigator.push(
       context,
-      MaterialPageRoute(builder: (context) => const SearchScreen()),
+      MaterialPageRoute(builder: (context) => const SearchScreen(isSelectionMode: true)),
     );
-
-    // If SearchScreen returns a Map with 'name' and 'price'
     if (result != null && result is Map<String, dynamic>) {
-      setState(() {
-        _dayPlans[dayNumber]!.add(Activity(
-          name: result['name'],
-          cost: double.parse(result['price'].toString()),
-        ));
-      });
+      _showPriceInputDialog(dayNumber, result['name']);
     }
   }
 
-  // --- LOGIC: MANUAL ADD ---
-  void _manualAddActivity(int dayNumber) {
-    TextEditingController _nameController = TextEditingController();
+  void _showPriceInputDialog(int dayNumber, String placeName) {
     TextEditingController _costController = TextEditingController();
-
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Text("Add Activity - Day $dayNumber"),
+        title: Text("Cost for $placeName"),
+        content: TextField(
+          controller: _costController,
+          keyboardType: TextInputType.number,
+          decoration: const InputDecoration(hintText: "Enter amount", prefixText: "BDT "),
+        ),
+        actions: [
+          ElevatedButton(
+            onPressed: () {
+              setState(() {
+                _dayPlans[dayNumber]!.add(Activity(
+                  name: placeName,
+                  cost: double.tryParse(_costController.text) ?? 0.0,
+                ));
+              });
+              Navigator.pop(context);
+            },
+            child: const Text("Add"),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _manualAddActivity(int dayNumber) {
+    TextEditingController _nameController = TextEditingController();
+    TextEditingController _costController = TextEditingController();
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text("Manual Activity - Day $dayNumber"),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            TextField(controller: _nameController, decoration: const InputDecoration(hintText: "What are you planning?")),
-            const SizedBox(height: 10),
-            TextField(
-              controller: _costController,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(hintText: "Estimated Cost", prefixText: "\$ "),
-            ),
+            TextField(controller: _nameController, decoration: const InputDecoration(hintText: "What's the plan?")),
+            TextField(controller: _costController, keyboardType: TextInputType.number, decoration: const InputDecoration(hintText: "Cost", prefixText: "BDT ")),
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text("Cancel")),
           ElevatedButton(
             onPressed: () {
-              if (_nameController.text.isNotEmpty && _costController.text.isNotEmpty) {
+              if (_nameController.text.isNotEmpty) {
                 setState(() {
                   _dayPlans[dayNumber]!.add(Activity(
                     name: _nameController.text,
-                    cost: double.parse(_costController.text),
+                    cost: double.tryParse(_costController.text) ?? 0.0,
                   ));
                 });
                 Navigator.pop(context);
@@ -119,28 +132,61 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
     );
   }
 
-  // --- LOGIC: SAVE TRIP ---
-  void _saveFullTrip() {
-    double grandTotal = 0;
-    _dayPlans.forEach((key, value) => grandTotal += _calculateDayTotal(key));
+  // ✅ UPDATED: SAVE TO BACKEND SQLITE (CSV Logic Bad dewa hoyeche)
+  Future<void> _saveToDatabase() async {
+    setState(() => _isSaving = true);
 
+    Map<String, dynamic> plansJson = {};
+    _dayPlans.forEach((day, activities) {
+      if (activities.isNotEmpty) {
+        plansJson[day.toString()] = activities.map((a) => {'name': a.name, 'cost': a.cost}).toList();
+      }
+    });
+
+    if (plansJson.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Please add some activities first!")));
+      setState(() => _isSaving = false);
+      return;
+    }
+
+    // Backend Endpoint
+    final url = Uri.parse("http://192.168.0.106:5000/save_itinerary");
+
+    try {
+      final response = await http.post(
+        url,
+        headers: {"Content-Type": "application/json"},
+        body: jsonEncode({
+          // ✅ LoginScreen theke real email nichche
+          "email": LoginScreen.userEmail ?? "siam123@gmail.com",
+          "trip_name": "Trip ${DateFormat('dd-MMM').format(widget.startDate)}",
+          "destination": "Bangladesh Tour",
+          "plans": plansJson,
+        }),
+      );
+
+      final result = jsonDecode(response.body);
+
+      if (response.statusCode == 200 && result['status'] == 'success') {
+        _showSuccessDialog();
+      } else {
+        throw Exception(result['message'] ?? "Server Error");
+      }
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Error: $e"), backgroundColor: Colors.red));
+    } finally {
+      setState(() => _isSaving = false);
+    }
+  }
+
+  void _showSuccessDialog() {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Row(
-          children: [Icon(Icons.stars, color: Colors.orange), SizedBox(width: 10), Text("Trip Saved!")],
-        ),
-        content: Text("Your itinerary is ready!\nTotal estimated cost: \$${grandTotal.toStringAsFixed(0)}"),
+        title: const Text("Success!"),
+        content: const Text("Your trip itinerary has been saved to the database."),
         actions: [
-          ElevatedButton(
-            onPressed: () {
-              Navigator.pop(context); // Close dialog
-              Navigator.pop(context); // Return to Home
-            },
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF1CB5D1)),
-            child: const Text("Awesome!", style: TextStyle(color: Colors.white)),
-          )
+          TextButton(onPressed: () { Navigator.pop(context); Navigator.pop(context); }, child: const Text("OK"))
         ],
       ),
     );
@@ -149,16 +195,15 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
   @override
   Widget build(BuildContext context) {
     int dayCount = widget.endDate.difference(widget.startDate).inDays + 1;
-    String formattedRange = "${DateFormat('MMM d').format(widget.startDate)} - ${DateFormat('MMM d, y').format(widget.endDate)}";
-
     return Scaffold(
+      floatingActionButton: const ChatBotButton(),
       body: AnimatedContainer(
         duration: const Duration(seconds: 3),
         decoration: BoxDecoration(gradient: LinearGradient(begin: _begin, end: _end, colors: _colorList)),
         child: SafeArea(
           child: Column(
             children: [
-              _buildHeader(context, formattedRange),
+              _buildHeader(),
               Expanded(
                 child: ListView.builder(
                   padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -166,22 +211,17 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
                   itemBuilder: (context, index) => _buildDayCard(index + 1),
                 ),
               ),
-              // Main Save Button
-              Padding(
+              _isSaving
+                  ? const Padding(
+                padding: EdgeInsets.all(20.0),
+                child: CircularProgressIndicator(color: Colors.white),
+              )
+                  : Padding(
                 padding: const EdgeInsets.all(20.0),
-                child: SizedBox(
-                  width: double.infinity,
-                  height: 55,
-                  child: ElevatedButton.icon(
-                    onPressed: _saveFullTrip,
-                    icon: const Icon(Icons.cloud_upload_outlined),
-                    label: const Text("SAVE FULL ITINERARY", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.white,
-                      foregroundColor: const Color(0xFF1CB5D1),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
-                    ),
-                  ),
+                child: ElevatedButton(
+                  onPressed: _saveToDatabase, // ✅ Notun Backend Logic
+                  style: ElevatedButton.styleFrom(minimumSize: const Size(double.infinity, 55), backgroundColor: Colors.white),
+                  child: const Text("SAVE ITINERARY", style: TextStyle(color: Color(0xFF1CB5D1), fontWeight: FontWeight.bold)),
                 ),
               ),
             ],
@@ -191,26 +231,13 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
     );
   }
 
-  Widget _buildHeader(BuildContext context, String dateRange) {
+  Widget _buildHeader() {
     return Padding(
       padding: const EdgeInsets.all(20.0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Row(
         children: [
-          Row(
-            children: [
-              IconButton(
-                icon: const CircleAvatar(backgroundColor: Colors.white24, child: Icon(Icons.arrow_back, color: Colors.white)),
-                onPressed: () => Navigator.pop(context),
-              ),
-              const SizedBox(width: 15),
-              const Text("Plan Your Days", style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.white)),
-            ],
-          ),
-          Padding(
-            padding: const EdgeInsets.only(left: 60),
-            child: Text(dateRange, style: const TextStyle(color: Colors.white70)),
-          ),
+          IconButton(icon: const Icon(Icons.arrow_back, color: Colors.white), onPressed: () => Navigator.pop(context)),
+          const Text("Plan Your Days", style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.white)),
         ],
       ),
     );
@@ -221,48 +248,25 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
     return Container(
       margin: const EdgeInsets.only(bottom: 20),
       padding: const EdgeInsets.all(15),
-      decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.9),
-        borderRadius: BorderRadius.circular(25),
-      ),
+      decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.9), borderRadius: BorderRadius.circular(20)),
       child: Column(
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text("Day $dayNumber", style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF1CB5D1))),
-              Text("Total: \$${total.toStringAsFixed(0)}", style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.orange)),
+              Text("Day $dayNumber", style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+              Text("Total: BDT ${total.toStringAsFixed(0)}", style: const TextStyle(color: Colors.orange, fontWeight: FontWeight.bold)),
             ],
           ),
-          const Divider(height: 25),
-          ..._dayPlans[dayNumber]!.map((act) => ListTile(
-            leading: const Icon(Icons.check_circle, color: Colors.green, size: 20),
-            title: Text(act.name),
-            trailing: Text("\$${act.cost.toStringAsFixed(0)}", style: const TextStyle(fontWeight: FontWeight.bold)),
-            contentPadding: EdgeInsets.zero,
-            dense: true,
-          )),
-          const SizedBox(height: 10),
+          const Divider(),
+          ..._dayPlans[dayNumber]!.map((a) => ListTile(title: Text(a.name), trailing: Text("BDT ${a.cost}"))),
           Row(
             children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () => _manualAddActivity(dayNumber),
-                  icon: const Icon(Icons.add, size: 16),
-                  label: const Text("Manual"),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: ElevatedButton.icon(
-                  onPressed: () => _searchAndAddActivity(dayNumber),
-                  icon: const Icon(Icons.search, size: 16),
-                  label: const Text("Discover"),
-                  style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF00D2A0), foregroundColor: Colors.white),
-                ),
-              ),
+              TextButton.icon(onPressed: () => _manualAddActivity(dayNumber), icon: const Icon(Icons.add), label: const Text("Manual")),
+              const Spacer(),
+              ElevatedButton.icon(onPressed: () => _searchAndAddActivity(dayNumber), icon: const Icon(Icons.search), label: const Text("Discover")),
             ],
-          ),
+          )
         ],
       ),
     );

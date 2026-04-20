@@ -1,6 +1,10 @@
+import 'dart:async'; // Timer-er jonno proyojon
 import 'package:flutter/material.dart';
 import 'itinerary_screen.dart';
-
+import 'package:http/http.dart' as http;
+import 'dart:convert';
+import 'login_screen.dart';
+import 'chat_overlay.dart';
 class TripPlanningScreen extends StatefulWidget {
   const TripPlanningScreen({super.key});
 
@@ -11,23 +15,318 @@ class TripPlanningScreen extends StatefulWidget {
 class _TripPlanningScreenState extends State<TripPlanningScreen> {
   DateTime? _startDate;
   DateTime? _endDate;
-  double _currentBudget = 3000;
-  String _selectedTravelType = "Solo";
 
-  // --- UPDATED SAVED PLANS DATA STRUCTURE ---
-  // Eikhane DateTime object gulo rakha hoyeche jeno ItineraryScreen e pathano jay
-  List<Map<String, dynamic>> savedPlans = [
-    {
-      "destination": "Cox's Bazar",
-      "start": DateTime(2026, 2, 12),
-      "end": DateTime(2026, 2, 15),
-    },
-    {
-      "destination": "Sylhet",
-      "start": DateTime(2026, 3, 20),
-      "end": DateTime(2026, 3, 25),
-    },
+  List<dynamic> savedPlansFromDB = [];
+  bool isLoadingPlans = false;
+
+  // --- ANIMATION LOGIC ---
+  List<Color> colorList = [
+    const Color(0xFFE0F7FA), // Light Cyan (Thik kora hoyeche)
+    const Color(0xFFF1F8E9), // Light Green (Thik kora hoyeche)
+    const Color(0xFFFFF3E0), // Light Orange (Thik kora hoyeche)
+    const Color(0xFFF3E5F5), // Light Purple (Thik kora hoyeche)
   ];
+  int colorIndex = 0;
+  Timer? timer;
+
+  @override
+  void initState() {
+    super.initState();
+    // Protikhon color change hobe smooth vabe
+    timer = Timer.periodic(const Duration(seconds: 4), (timer) {
+      if (mounted) {
+        setState(() {
+          colorIndex = (colorIndex + 1) % colorList.length;
+        });
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    timer?.cancel(); // Screen bondho hole timer stop hobe
+    super.dispose();
+  }
+
+  // --- LOGIC: FETCH SAVED PLANS ---
+  Future<void> _fetchSavedPlansFromDB(StateSetter? setModalState) async {
+    if (!mounted) return;
+    
+    setState(() => isLoadingPlans = true);
+    if (setModalState != null) {
+      setModalState(() {});
+    }
+    
+    String email = LoginScreen.userEmail ?? "siam123@gmail.com";
+    final url = Uri.parse("http://192.168.0.106:5000/get_itineraries/$email");
+
+    try {
+      debugPrint("🔄 Fetching itineraries for: $email");
+      final response = await http.get(url).timeout(const Duration(seconds: 15));
+      
+      debugPrint("📡 Response status: ${response.statusCode}");
+      debugPrint("📝 Response body: ${response.body}");
+      
+      if (response.statusCode == 200) {
+        if (response.body.isEmpty) {
+          setState(() {
+            savedPlansFromDB = [];
+            isLoadingPlans = false;
+          });
+          if (setModalState != null) {
+            setModalState(() {});
+          }
+          return;
+        }
+        
+        try {
+          var data = json.decode(response.body);
+          debugPrint("📊 Parsed data: $data");
+          
+          if (mounted) {
+            setState(() {
+              savedPlansFromDB = data is List ? data : [];
+              isLoadingPlans = false;
+            });
+          }
+        } catch (parseError) {
+          debugPrint("❌ Parse error: $parseError");
+          if (mounted) {
+            setState(() {
+              savedPlansFromDB = [];
+              isLoadingPlans = false;
+            });
+          }
+        }
+      } else {
+        debugPrint("❌ Server error: ${response.statusCode}");
+        if (mounted) {
+          setState(() {
+            savedPlansFromDB = [];
+            isLoadingPlans = false;
+          });
+        }
+      }
+      
+      if (setModalState != null) {
+        setModalState(() {});
+      }
+    } catch (e) {
+      debugPrint("❌ Network error: $e");
+      if (mounted) {
+        setState(() {
+          savedPlansFromDB = [];
+          isLoadingPlans = false;
+        });
+      }
+      if (setModalState != null) {
+        setModalState(() {});
+      }
+    }
+  }
+
+  // --- HELPER: GET ITINERARIES (for FutureBuilder) ---
+  Future<List<dynamic>> _getItineraries() async {
+    String email = LoginScreen.userEmail ?? "siam123@gmail.com";
+    final url = Uri.parse("http://192.168.0.106:5000/get_itineraries/$email");
+
+    try {
+      debugPrint("🔄 Fetching itineraries for: $email");
+      final response = await http.get(url).timeout(const Duration(seconds: 15));
+      
+      debugPrint("📡 Response status: ${response.statusCode}");
+      
+      if (response.statusCode == 200 && response.body.isNotEmpty) {
+        var data = json.decode(response.body);
+        debugPrint("📊 Found ${(data is List ? data.length : 0)} itineraries");
+        return data is List ? data : [];
+      }
+      return [];
+    } catch (e) {
+      debugPrint("❌ Error: $e");
+      rethrow;
+    }
+  }
+
+  // --- LOGIC: DELETE PLAN (Updated) ---
+  Future<void> _deletePlanAndRefresh(int id, BuildContext modalContext) async {
+    final url = Uri.parse("http://192.168.0.106:5000/delete_itinerary/$id");
+    try {
+      final response = await http.delete(url);
+      if (response.statusCode == 200) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text("Plan deleted successfully!"),
+            backgroundColor: Colors.red,
+          ),
+        );
+        
+        // Close the modal and refresh
+        if (modalContext.mounted) {
+          Navigator.pop(modalContext);
+        }
+        // Reopen with fresh data
+        Future.delayed(const Duration(milliseconds: 300), () {
+          if (mounted) {
+            _showSavedPlans(context);
+          }
+        });
+      }
+    } catch (e) {
+      debugPrint("Error deleting plan: $e");
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text("Error deleting: $e"),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+  }
+
+  // --- BOOKMARK BOTTOM SHEET ---
+  void _showSavedPlans(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(25))),
+      builder: (context) {
+        return FutureBuilder(
+          future: _getItineraries(),
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return Container(
+                padding: const EdgeInsets.all(20),
+                height: 550,
+                child: Column(
+                  children: [
+                    const Text("Your Saved Itineraries",
+                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF1CB5D1))),
+                    const Divider(),
+                    const Expanded(
+                      child: Center(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            CircularProgressIndicator(),
+                            SizedBox(height: 16),
+                            Text("Loading your itineraries...")
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }
+
+            if (snapshot.hasError) {
+              return Container(
+                padding: const EdgeInsets.all(20),
+                height: 550,
+                child: Column(
+                  children: [
+                    const Text("Your Saved Itineraries",
+                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF1CB5D1))),
+                    const Divider(),
+                    Expanded(
+                      child: Center(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const Icon(Icons.error_outline, color: Colors.red, size: 48),
+                            const SizedBox(height: 16),
+                            Text("Error: ${snapshot.error}"),
+                            const SizedBox(height: 16),
+                            ElevatedButton.icon(
+                              onPressed: () {
+                                Navigator.pop(context);
+                                _showSavedPlans(context);
+                              },
+                              icon: const Icon(Icons.refresh),
+                              label: const Text("Retry"),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }
+
+            List<dynamic> plans = snapshot.data ?? [];
+            
+            return Container(
+              padding: const EdgeInsets.all(20),
+              height: 550,
+              child: Column(
+                children: [
+                  const Text("Your Saved Itineraries",
+                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF1CB5D1))),
+                  const Divider(),
+                  const SizedBox(height: 10),
+                  plans.isEmpty
+                      ? const Expanded(
+                          child: Center(
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(Icons.folder_open, color: Colors.grey, size: 48),
+                                SizedBox(height: 16),
+                                Text("No saved itineraries yet.\nStart planning your next trip!"),
+                              ],
+                            ),
+                          ),
+                        )
+                      : Expanded(
+                    child: ListView.builder(
+                      itemCount: plans.length,
+                      itemBuilder: (context, index) {
+                        final plan = plans[index];
+                        return Card(
+                          elevation: 2,
+                          margin: const EdgeInsets.only(bottom: 12),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+                          child: ListTile(
+                            leading: const CircleAvatar(
+                              backgroundColor: Color(0xFF1CB5D1),
+                              child: Icon(Icons.map, color: Colors.white, size: 20),
+                            ),
+                            title: Text(plan["trip_name"] ?? "Trip Plan",
+                                style: const TextStyle(fontWeight: FontWeight.bold)),
+                            subtitle: Text("${plan["day"]} - ${plan["activity"]}"),
+                            trailing: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  "BDT ${plan["cost"]}",
+                                  style: const TextStyle(color: Colors.orange, fontWeight: FontWeight.bold, fontSize: 12),
+                                ),
+                                const SizedBox(height: 4),
+                                GestureDetector(
+                                  onTap: () {
+                                    if (plan['id'] != null) {
+                                      _deletePlanAndRefresh(plan['id'], context);
+                                    }
+                                  },
+                                  child: const Icon(Icons.delete_outline, color: Colors.red, size: 22),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
 
   Future<void> _selectDate(BuildContext context, bool isStartDate) async {
     final DateTime? picked = await showDatePicker(
@@ -44,222 +343,123 @@ class _TripPlanningScreenState extends State<TripPlanningScreen> {
     }
   }
 
-  // --- SAVED PLANS BOTTOM SHEET WITH VIEW LOGIC ---
-  void _showSavedPlans(BuildContext context) {
-    showModalBottomSheet(
-      context: context,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(25))),
-      builder: (context) {
-        return StatefulBuilder(
-          builder: (context, setModalState) {
-            return Container(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Text("Your Saved Plans", style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-                  const Divider(),
-                  savedPlans.isEmpty
-                      ? const Padding(padding: EdgeInsets.all(20), child: Text("No saved plans yet!"))
-                      : Expanded(
-                    child: ListView.builder(
-                      itemCount: savedPlans.length,
-                      itemBuilder: (context, index) {
-                        final plan = savedPlans[index];
-                        return ListTile(
-                          leading: const Icon(Icons.map_outlined, color: Color(0xFF1CB5D1)),
-                          title: Text(plan["destination"], style: const TextStyle(fontWeight: FontWeight.bold)),
-                          subtitle: Text("${plan["start"].toString().split(' ')[0]} to ${plan["end"].toString().split(' ')[0]}"),
-
-                          // --- CLICK TO VIEW DAY BY DAY PLAN ---
-                          onTap: () {
-                            Navigator.pop(context); // Close Bottom Sheet
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) => ItineraryScreen(
-                                  startDate: plan["start"],
-                                  endDate: plan["end"],
-                                ),
-                              ),
-                            );
-                          },
-
-                          trailing: IconButton(
-                            icon: const Icon(Icons.delete_outline, color: Colors.red),
-                            onPressed: () {
-                              setState(() => savedPlans.removeAt(index));
-                              setModalState(() {});
-                            },
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                ],
-              ),
-            );
-          },
-        );
-      },
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
-      body: CustomScrollView(
-        slivers: [
-          SliverAppBar(
-            expandedHeight: 350.0,
-            pinned: true,
-            leading: IconButton(
-              icon: const CircleAvatar(backgroundColor: Colors.white70, child: Icon(Icons.arrow_back, color: Colors.black)),
-              onPressed: () => Navigator.pop(context),
-            ),
-            actions: [
-              IconButton(
-                onPressed: () => _showSavedPlans(context),
-                icon: const CircleAvatar(
-                  backgroundColor: Colors.white70,
-                  child: Icon(Icons.bookmark, color: Color(0xFF1CB5D1)),
-                ),
+      floatingActionButton: const ChatBotButton(),
+      // Main background ekhon animated
+      body: AnimatedContainer(
+        duration: const Duration(seconds: 3), // Color transition speed
+        curve: Curves.easeInOut,
+        decoration: BoxDecoration(
+          color: colorList[colorIndex], // Animated Color selection
+        ),
+        child: CustomScrollView(
+          slivers: [
+            SliverAppBar(
+              expandedHeight: 250.0,
+              pinned: true,
+              backgroundColor: Colors.transparent, // AppBar transparent kora hoyeche
+              elevation: 0,
+              leading: IconButton(
+                icon: const CircleAvatar(backgroundColor: Colors.white70, child: Icon(Icons.arrow_back, color: Colors.black)),
+                onPressed: () => Navigator.pop(context),
               ),
-              const SizedBox(width: 10),
-            ],
-            flexibleSpace: FlexibleSpaceBar(
-              background: Image.asset("assets/trip_banner.jpg", fit: BoxFit.cover),
+              actions: [
+                IconButton(
+                  onPressed: () => _showSavedPlans(context),
+                  icon: const CircleAvatar(backgroundColor: Colors.white70, child: Icon(Icons.bookmark, color: Color(0xFF1CB5D1))),
+                ),
+                const SizedBox(width: 10),
+              ],
+              flexibleSpace: FlexibleSpaceBar(
+                background: Image.asset("assets/trip_banner.jpg", fit: BoxFit.cover,
+                    errorBuilder: (context, error, stackTrace) => Container(color: Colors.blueGrey.shade100)),
+              ),
             ),
-          ),
 
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.all(20.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Center(
-                    child: Text("Plan Your Next Adventure",
-                        style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Color(0xFF1CB5D1))),
-                  ),
-                  const SizedBox(height: 25),
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.all(20.0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Center(
+                      child: Text("Plan Your Next Adventure",
+                          style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Color(0xFF1CB5D1))),
+                    ),
+                    const SizedBox(height: 30),
 
-                  _buildInputBox(
-                    label: "Destination",
-                    child: const TextField(decoration: InputDecoration(hintText: "Your choice", border: InputBorder.none)),
-                  ),
-
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _buildInputBox(
-                          label: "Start Date",
-                          onTap: () => _selectDate(context, true),
-                          child: Text(_startDate == null ? "Select Date" : "${_startDate!.toLocal()}".split(' ')[0]),
-                        ),
-                      ),
-                      const SizedBox(width: 15),
-                      Expanded(
-                        child: _buildInputBox(
-                          label: "End Date",
-                          onTap: () => _selectDate(context, false),
-                          child: Text(_endDate == null ? "Select Date" : "${_endDate!.toLocal()}".split(' ')[0]),
-                        ),
-                      ),
-                    ],
-                  ),
-
-                  _buildInputBox(
-                    label: "Budget Range",
-                    child: Column(
+                    Row(
                       children: [
-                        Text("\$500 - ${_currentBudget.toInt()}"),
-                        Slider(
-                          value: _currentBudget,
-                          min: 500, max: 10000,
-                          activeColor: const Color(0xFF1CB5D1),
-                          onChanged: (val) => setState(() => _currentBudget = val),
+                        Expanded(
+                          child: _buildInputBox(
+                            label: "Start Date",
+                            onTap: () => _selectDate(context, true),
+                            child: Text(_startDate == null ? "Select Date" : "${_startDate!.toLocal()}".split(' ')[0]),
+                          ),
+                        ),
+                        const SizedBox(width: 15),
+                        Expanded(
+                          child: _buildInputBox(
+                            label: "End Date",
+                            onTap: () => _selectDate(context, false),
+                            child: Text(_endDate == null ? "Select Date" : "${_endDate!.toLocal()}".split(' ')[0]),
+                          ),
                         ),
                       ],
                     ),
-                  ),
 
-                  const Text("Travel Type", style: TextStyle(fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 10),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      _buildTravelTypeButton("Solo", Icons.person_outline),
-                      _buildTravelTypeButton("Family", Icons.family_restroom),
-                      _buildTravelTypeButton("Friends", Icons.group),
-                    ],
-                  ),
+                    const SizedBox(height: 30),
 
-                  const SizedBox(height: 30),
-
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton.icon(
-                      onPressed: () {
-                        if (_startDate != null && _endDate != null) {
-                          Navigator.push(context, MaterialPageRoute(builder: (context) => ItineraryScreen(startDate: _startDate!, endDate: _endDate!)));
-                        }
-                      },
-                      style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF1CB5D1), padding: const EdgeInsets.symmetric(vertical: 15)),
-                      icon: const Text("Generate Itinerary", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-                      label: const Icon(Icons.airplanemode_active, color: Colors.white),
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton.icon(
+                        onPressed: () {
+                          if (_startDate != null && _endDate != null) {
+                            Navigator.push(context, MaterialPageRoute(builder: (context) => ItineraryScreen(startDate: _startDate!, endDate: _endDate!)));
+                          } else {
+                            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Please select dates first!")));
+                          }
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF1CB5D1),
+                          minimumSize: const Size(double.infinity, 60),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+                          elevation: 5,
+                        ),
+                        icon: const Text("Generate Itinerary", style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+                        label: const Icon(Icons.airplanemode_active, color: Colors.white),
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 50),
-                ],
+                    const SizedBox(height: 50),
+                  ],
+                ),
               ),
             ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // --- Helper Widgets ---
-  Widget _buildInputBox({required String label, required Widget child, VoidCallback? onTap}) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-        const SizedBox(height: 8),
-        GestureDetector(
-          onTap: onTap,
-          child: Container(
-            padding: const EdgeInsets.all(15),
-            margin: const EdgeInsets.only(bottom: 20),
-            decoration: BoxDecoration(border: Border.all(color: Colors.grey.shade300), borderRadius: BorderRadius.circular(10)),
-            child: child,
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildTravelTypeButton(String type, IconData icon) {
-    bool isSelected = _selectedTravelType == type;
-    return InkWell(
-      onTap: () => setState(() => _selectedTravelType = type),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
-        decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFF1CB5D1) : Colors.transparent,
-          border: Border.all(color: Colors.grey.shade300),
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Row(
-          children: [
-            Icon(icon, color: isSelected ? Colors.white : Colors.grey, size: 18),
-            const SizedBox(width: 5),
-            Text(type, style: TextStyle(color: isSelected ? Colors.white : Colors.black)),
           ],
         ),
       ),
     );
+  }
+
+  Widget _buildInputBox({required String label, required Widget child, VoidCallback? onTap}) {
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(label, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+      const SizedBox(height: 8),
+      GestureDetector(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.all(18),
+          margin: const EdgeInsets.only(bottom: 20),
+          decoration: BoxDecoration(
+              color: Colors.white.withOpacity(0.6), // Glassmorphism style
+              border: Border.all(color: Colors.white.withOpacity(0.3)),
+              borderRadius: BorderRadius.circular(15)
+          ),
+          child: Center(child: child),
+        ),
+      ),
+    ]);
   }
 }

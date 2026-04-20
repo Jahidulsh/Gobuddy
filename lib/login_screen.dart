@@ -1,20 +1,92 @@
 import 'package:flutter/material.dart';
 import 'register_screen.dart';
 import 'home_screen.dart';
+import 'package:http/http.dart' as http;
+import 'dart:convert';
+import 'main.dart';
+
+
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
+
+  // ✅ Static variable jeta puro app theke LoginScreen.userEmail diye access kora jabe
+  static String? userEmail;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  // Toggle korar jonno variable
+  // Logic control variables
   bool isForgotPasswordMode = false;
+  bool isLoading = false;
+  bool _obscureText = true; // Password hide/show control er jonno
+
+  // Controllers for input
+  final TextEditingController _emailController = TextEditingController();
+  final TextEditingController _passwordController = TextEditingController();
+
+  // --- BACKEND CONNECTION FUNCTION ---
+  Future<void> loginUser() async {
+    final email = _emailController.text.trim();
+    final password = _passwordController.text.trim();
+
+    if (email.isEmpty || password.isEmpty) {
+      _showSnackBar("Please fill all fields", Colors.red);
+      return;
+    }
+
+    setState(() => isLoading = true);
+
+    try {
+      // ✅ Emulator support er jonno 10.0.2.2 athoba apnar PC IP
+      final url = Uri.parse('http://192.168.0.100:5000/login');
+
+      final response = await http.post(
+        url,
+        headers: {"Content-Type": "application/json"},
+        body: jsonEncode({
+          "email": email,
+          "password": password,
+        }),
+      );
+
+      final responseData = jsonDecode(response.body);
+
+      if (response.statusCode == 200 && responseData['status'] == 'success') {
+        _showSnackBar("Login Successful!", const Color(0xFF00D2A0));
+
+        // ✅ UPDATE: LoginScreen er static variable-e email save kora
+        LoginScreen.userEmail = email;
+
+        // Global variable (main.dart e thakle) update
+        loggedInUserEmail = email;
+
+        if (!mounted) return;
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (context) => const HomeScreen()),
+        );
+      } else {
+        _showSnackBar(responseData['message'] ?? "Login Failed", Colors.red);
+      }
+    } catch (e) {
+      _showSnackBar("Server Error: $e", Colors.red);
+    } finally {
+      setState(() => isLoading = false);
+    }
+  }
+
+  void _showSnackBar(String message, Color color) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), backgroundColor: color),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+
       backgroundColor: Colors.white,
       body: SafeArea(
         child: SingleChildScrollView(
@@ -24,7 +96,6 @@ class _LoginScreenState extends State<LoginScreen> {
             children: [
               const SizedBox(height: 60),
 
-              // Dynamic Title based on mode
               Text(
                 isForgotPasswordMode ? "Reset Password" : "Login here",
                 style: const TextStyle(
@@ -49,24 +120,21 @@ class _LoginScreenState extends State<LoginScreen> {
 
               const SizedBox(height: 50),
 
-              // Email TextField (Shob shomoy thakbe)
-              _buildTextField("Email"),
+              // Email TextField
+              _buildTextField("Email", _emailController, false),
 
-              // Password TextField (Shudhu Login mode-e thakbe)
               if (!isForgotPasswordMode) ...[
                 const SizedBox(height: 20),
-                _buildTextField("Password"),
+                // Password TextField with Eye Button
+                _buildTextField("Password", _passwordController, true),
 
                 const SizedBox(height: 15),
 
-                // Forgot Password Button
                 Align(
                   alignment: Alignment.centerRight,
                   child: TextButton(
                     onPressed: () {
-                      setState(() {
-                        isForgotPasswordMode = true; // Mode change korbe
-                      });
+                      setState(() => isForgotPasswordMode = true);
                     },
                     child: const Text(
                       "Forgot your password?",
@@ -81,18 +149,15 @@ class _LoginScreenState extends State<LoginScreen> {
 
               const SizedBox(height: 30),
 
-              // Dynamic Main Button (Sign in vs Reset)
+              // Main Action Button
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(
-                  onPressed: () {
-                    Navigator.pushReplacement(
-                        context,
-                        MaterialPageRoute(builder: (context) => const HomeScreen())
-                    );
+                  onPressed: isLoading ? null : () {
                     if (isForgotPasswordMode) {
-                      // Reset logic ekhane hobe
-                      print("Reset Link Sent!");
+                      print("Reset Link Logic Here");
+                    } else {
+                      loginUser();
                     }
                   },
                   style: ElevatedButton.styleFrom(
@@ -100,11 +165,11 @@ class _LoginScreenState extends State<LoginScreen> {
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 20),
                     elevation: 8,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(15),
-                    ),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
                   ),
-                  child: Text(
+                  child: isLoading
+                      ? const CircularProgressIndicator(color: Colors.white)
+                      : Text(
                     isForgotPasswordMode ? "Send Reset Link" : "Sign in",
                     style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
                   ),
@@ -113,53 +178,28 @@ class _LoginScreenState extends State<LoginScreen> {
 
               const SizedBox(height: 20),
 
-              // Back to Login Button (Shudhu Forgot mode-e thakbe)
               if (isForgotPasswordMode)
                 TextButton(
-                  onPressed: () {
-                    setState(() {
-                      isForgotPasswordMode = false;
-                    });
-                  },
-                  child: const Text(
-                    "Back to Login",
-                    style: TextStyle(
-                      color: Colors.black54,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
+                  onPressed: () => setState(() => isForgotPasswordMode = false),
+                  child: const Text("Back to Login", style: TextStyle(color: Colors.black54, fontWeight: FontWeight.bold)),
                 ),
 
               if (!isForgotPasswordMode) ...[
-                // Create New Account Button
                 TextButton(
-                  onPressed: () {Navigator.push(context, MaterialPageRoute(builder: (context) => const RegisterScreen()));},
-                  child: const Text(
-                    "Create new account",
-                    style: TextStyle(
-                      color: Colors.black54,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
+                  onPressed: () {
+                    Navigator.push(context, MaterialPageRoute(builder: (context) => const RegisterScreen()));
+                  },
+                  child: const Text("Create new account", style: TextStyle(color: Colors.black54, fontSize: 16, fontWeight: FontWeight.w600)),
                 ),
 
                 const SizedBox(height: 50),
-
-                // Social Login Section
-                const Text(
-                  "Or continue with",
-                  style: TextStyle(
-                    color: Color(0xFF1CB5D1),
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
+                const Text("Or continue with", style: TextStyle(color: Color(0xFF1CB5D1), fontWeight: FontWeight.w600)),
                 const SizedBox(height: 20),
 
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    _socialIcon(Icons.g_mobiledata), // Example icons
+                    _socialIcon(Icons.g_mobiledata),
                     const SizedBox(width: 20),
                     _socialIcon(Icons.facebook),
                     const SizedBox(width: 20),
@@ -174,7 +214,7 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  Widget _buildTextField(String hint) {
+  Widget _buildTextField(String hint, TextEditingController controller, bool isPassword) {
     return Container(
       decoration: BoxDecoration(
         color: const Color(0xFFF1F4FF),
@@ -182,10 +222,25 @@ class _LoginScreenState extends State<LoginScreen> {
         border: Border.all(color: const Color(0xFF1CB5D1).withOpacity(0.2)),
       ),
       child: TextField(
+        controller: controller,
+        obscureText: isPassword ? _obscureText : false,
         decoration: InputDecoration(
           hintText: hint,
           contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
           border: InputBorder.none,
+          suffixIcon: isPassword
+              ? IconButton(
+            icon: Icon(
+              _obscureText ? Icons.visibility_off : Icons.visibility,
+              color: const Color(0xFF1CB5D1),
+            ),
+            onPressed: () {
+              setState(() {
+                _obscureText = !_obscureText;
+              });
+            },
+          )
+              : null,
         ),
       ),
     );
@@ -194,10 +249,7 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget _socialIcon(IconData icon) {
     return Container(
       padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF1F4FF),
-        borderRadius: BorderRadius.circular(12),
-      ),
+      decoration: BoxDecoration(color: const Color(0xFFF1F4FF), borderRadius: BorderRadius.circular(12)),
       child: Icon(icon, size: 30, color: Colors.black),
     );
   }
