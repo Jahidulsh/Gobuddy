@@ -3,7 +3,12 @@ import 'package:firebase_core/firebase_core.dart';
 import 'firebase_options.dart';
 import 'splash_screen.dart';
 
+// Global variable: App cholakalin budget store korbe
+double globalTotalBudget = 0.0;
+
+String? loggedInUserEmail;
 void main() async {
+
   WidgetsFlutterBinding.ensureInitialized();
 
   // 🔥 Initialize Firebase
