@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'chat_overlay.dart';
+import 'config.dart';
+/// A screen that displays a list of available tour packages.
+/// Users can view basic details and expand cards for more in-depth information.
 class TourPackageScreen extends StatefulWidget {
   const TourPackageScreen({super.key});
 
@@ -20,8 +23,9 @@ class _TourPackageScreenState extends State<TourPackageScreen> {
     fetchPackages();
   }
 
+  /// Fetches the list of tour packages from the backend API.
   Future<void> fetchPackages() async {
-    final url = Uri.parse("http://192.168.0.106:5000/get_all_packages");
+    final url = Uri.parse("${AppConfig.baseUrl}/get_all_packages");
     try {
       final response = await http.get(url);
       if (response.statusCode == 200) {
@@ -31,7 +35,7 @@ class _TourPackageScreenState extends State<TourPackageScreen> {
         });
       }
     } catch (e) {
-      debugPrint("Error: $e");
+      debugPrint("Error fetching packages: $e");
       setState(() => isLoading = false);
     }
   }
@@ -41,7 +45,10 @@ class _TourPackageScreenState extends State<TourPackageScreen> {
     return Scaffold(
       floatingActionButton: const ChatBotButton(),
       appBar: AppBar(
-        title: const Text("Exclusive Tour Packages", style: TextStyle(color: Colors.white)),
+        title: const Text(
+            "Exclusive Tour Packages",
+            style: TextStyle(color: Colors.white)
+        ),
         backgroundColor: const Color(0xFF3285E1),
         elevation: 0,
       ),
@@ -61,9 +68,9 @@ class _TourPackageScreenState extends State<TourPackageScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // ✅ UPDATED: Image Loading Section
+                // Image Loading Section: Increased height slightly for better visibility
                 Container(
-                  height: 160, // Height ektu bariyechi chobir jonno
+                  height: 160,
                   width: double.infinity,
                   decoration: BoxDecoration(
                     color: const Color(0xFF3285E1).withValues(alpha: 0.1),
@@ -96,11 +103,20 @@ class _TourPackageScreenState extends State<TourPackageScreen> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(item['city'], style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+                          Text(
+                              item['city'],
+                              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)
+                          ),
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                            decoration: BoxDecoration(color: Colors.green[100], borderRadius: BorderRadius.circular(10)),
-                            child: Text(item['budget'], style: const TextStyle(color: Colors.green, fontWeight: FontWeight.bold)),
+                            decoration: BoxDecoration(
+                                color: Colors.green[100],
+                                borderRadius: BorderRadius.circular(10)
+                            ),
+                            child: Text(
+                                item['budget'],
+                                style: const TextStyle(color: Colors.green, fontWeight: FontWeight.bold)
+                            ),
                           ),
                         ],
                       ),
@@ -108,9 +124,13 @@ class _TourPackageScreenState extends State<TourPackageScreen> {
                       _buildInfoRow(Icons.hotel, "Hotel", item['hotel']),
                       _buildInfoRow(Icons.explore, "Places", item['places']),
 
+                      // Expanded details section
                       if (isExpanded) ...[
                         const Divider(height: 30),
-                        const Text("Additional Information", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Color(0xFF3285E1))),
+                        const Text(
+                            "Additional Information",
+                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Color(0xFF3285E1))
+                        ),
                         const SizedBox(height: 10),
                         Table(
                           border: TableBorder.all(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(8)),
@@ -138,8 +158,14 @@ class _TourPackageScreenState extends State<TourPackageScreen> {
                               expandedIndex = isExpanded ? null : index;
                             });
                           },
-                          icon: Icon(isExpanded ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down, color: Colors.white),
-                          label: Text(isExpanded ? "Collapse" : "Extend", style: const TextStyle(color: Colors.white)),
+                          icon: Icon(
+                              isExpanded ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down,
+                              color: Colors.white
+                          ),
+                          label: Text(
+                              isExpanded ? "Collapse" : "Extend",
+                              style: const TextStyle(color: Colors.white)
+                          ),
                         ),
                       ),
                     ],
@@ -153,6 +179,7 @@ class _TourPackageScreenState extends State<TourPackageScreen> {
     );
   }
 
+  /// Builds a simple row with an icon and key-value text pair.
   Widget _buildInfoRow(IconData icon, String label, String value) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
@@ -167,6 +194,7 @@ class _TourPackageScreenState extends State<TourPackageScreen> {
     );
   }
 
+  /// Helper to create a row for the additional information table.
   TableRow _buildTableRow(String label, String value) {
     return TableRow(
       children: [

@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
-
+import 'config.dart';
+/// A screen that allows users to track and manage their travel expenses.
+/// Provides functionality to view a summary of total spending, list recent expenses,
+/// delete items via swipe, and add new expenses.
 class ExpenseTrackerScreen extends StatefulWidget {
   const ExpenseTrackerScreen({super.key});
 
@@ -8,15 +11,20 @@ class ExpenseTrackerScreen extends StatefulWidget {
 }
 
 class _ExpenseTrackerScreenState extends State<ExpenseTrackerScreen> {
-  // Logic: Initial Expense Data
   List<Map<String, dynamic>> expenses = [
     {"title": "Flight to Bangkok", "amount": 800.0, "category": "Flights", "icon": Icons.flight, "date": "Feb 01"},
     {"title": "Hotel Booking", "amount": 600.0, "category": "Hotels", "icon": Icons.hotel, "date": "Feb 02"},
     {"title": "Dinner", "amount": 45.0, "category": "Food", "icon": Icons.restaurant, "date": "Feb 03"},
   ];
 
+  /// Calculates the total amount spent by summing up all individual expenses.
   double get totalSpent => expenses.fold(0, (sum, item) => sum + item["amount"]);
 
+  /// Adds a new expense to the top of the list and updates the UI state.
+  ///
+  /// Parameters:
+  ///   title (String): The description or name of the expense.
+  ///   amount (double): The monetary value of the expense.
   void addExpense(String title, double amount) {
     setState(() {
       expenses.insert(0, {
@@ -40,7 +48,6 @@ class _ExpenseTrackerScreenState extends State<ExpenseTrackerScreen> {
       ),
       body: Column(
         children: [
-          // 🔵 Header with Back Button
           Container(
             width: double.infinity,
             padding: const EdgeInsets.only(top: 50, bottom: 30),
@@ -70,7 +77,6 @@ class _ExpenseTrackerScreenState extends State<ExpenseTrackerScreen> {
 
           const SizedBox(height: 20),
 
-          // 💰 Total Spent Card
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Container(
@@ -97,14 +103,13 @@ class _ExpenseTrackerScreenState extends State<ExpenseTrackerScreen> {
                 child: Text("Recent Expenses", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
           ),
 
-          // 📋 Expense List
           Expanded(
             child: ListView.builder(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               itemCount: expenses.length,
               itemBuilder: (context, index) {
                 final item = expenses[index];
-                return Dismissible( // Slide to delete feature
+                return Dismissible(
                   key: Key(item['title'] + index.toString()),
                   direction: DismissDirection.endToStart,
                   onDismissed: (direction) {
@@ -154,6 +159,8 @@ class _ExpenseTrackerScreenState extends State<ExpenseTrackerScreen> {
     );
   }
 
+  /// Displays a modal bottom sheet allowing the user to input a new expense.
+  /// Captures the title and amount, then calls [addExpense] to update the list.
   void showAddExpenseSheet() {
     TextEditingController titleController = TextEditingController();
     TextEditingController amountController = TextEditingController();

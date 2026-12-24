@@ -4,12 +4,13 @@ import 'home_screen.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'main.dart';
-
-
+import 'config.dart';
+/// A screen for user authentication, allowing users to log in with their email
+/// and password, or navigate to registration and password reset flows.
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 
-  // ✅ Static variable jeta puro app theke LoginScreen.userEmail diye access kora jabe
+  /// A globally accessible static variable holding the logged-in user's email.
   static String? userEmail;
 
   @override
@@ -17,16 +18,16 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  // Logic control variables
   bool isForgotPasswordMode = false;
   bool isLoading = false;
-  bool _obscureText = true; // Password hide/show control er jonno
+  bool _obscureText = true;
 
-  // Controllers for input
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
 
-  // --- BACKEND CONNECTION FUNCTION ---
+  /// Authenticates the user against the backend server.
+  /// Validates inputs, sends a POST request, and upon success, updates global
+  /// state and navigates to the [HomeScreen].
   Future<void> loginUser() async {
     final email = _emailController.text.trim();
     final password = _passwordController.text.trim();
@@ -39,8 +40,7 @@ class _LoginScreenState extends State<LoginScreen> {
     setState(() => isLoading = true);
 
     try {
-      // ✅ Emulator support er jonno 10.0.2.2 athoba apnar PC IP
-      final url = Uri.parse('http://192.168.0.100:5000/login');
+      final url = Uri.parse('${AppConfig.baseUrl}/login');
 
       final response = await http.post(
         url,
@@ -56,10 +56,8 @@ class _LoginScreenState extends State<LoginScreen> {
       if (response.statusCode == 200 && responseData['status'] == 'success') {
         _showSnackBar("Login Successful!", const Color(0xFF00D2A0));
 
-        // ✅ UPDATE: LoginScreen er static variable-e email save kora
         LoginScreen.userEmail = email;
 
-        // Global variable (main.dart e thakle) update
         loggedInUserEmail = email;
 
         if (!mounted) return;
@@ -77,6 +75,7 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
+  /// Displays a SnackBar with the provided message and background color.
   void _showSnackBar(String message, Color color) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(message), backgroundColor: color),
@@ -86,7 +85,6 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-
       backgroundColor: Colors.white,
       body: SafeArea(
         child: SingleChildScrollView(
@@ -120,12 +118,11 @@ class _LoginScreenState extends State<LoginScreen> {
 
               const SizedBox(height: 50),
 
-              // Email TextField
               _buildTextField("Email", _emailController, false),
 
               if (!isForgotPasswordMode) ...[
                 const SizedBox(height: 20),
-                // Password TextField with Eye Button
+
                 _buildTextField("Password", _passwordController, true),
 
                 const SizedBox(height: 15),
@@ -149,13 +146,12 @@ class _LoginScreenState extends State<LoginScreen> {
 
               const SizedBox(height: 30),
 
-              // Main Action Button
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(
                   onPressed: isLoading ? null : () {
                     if (isForgotPasswordMode) {
-                      print("Reset Link Logic Here");
+                      debugPrint("Reset Link Logic Here");
                     } else {
                       loginUser();
                     }
@@ -214,6 +210,7 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
+  /// Builds a customized text input field, handling optional password obfuscation.
   Widget _buildTextField(String hint, TextEditingController controller, bool isPassword) {
     return Container(
       decoration: BoxDecoration(
@@ -246,6 +243,7 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
+  /// Builds a stylized container for a social login icon.
   Widget _socialIcon(IconData icon) {
     return Container(
       padding: const EdgeInsets.all(12),

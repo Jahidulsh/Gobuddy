@@ -1,4 +1,4 @@
-import 'dart:async'; // Added for Timer
+import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -8,11 +8,14 @@ import 'search_screen.dart';
 import 'trip_planning_screen.dart';
 import 'budget_planner_screen.dart';
 import 'profile_screen.dart';
-import 'notification_screen.dart';
+import 'Notification_Screen.dart';
 import 'chat_overlay.dart';
 import 'tour_package_screen.dart';
 import 'login_screen.dart';
-
+import 'config.dart';
+/// The main dashboard screen of the application.
+/// Displays a personalized greeting, an animated clock, weather information,
+/// a calendar widget, and provides navigation to primary app features.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -30,9 +33,9 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
   late AnimationController _packageBounceController;
 
   late DateTime _currentTime;
-  Timer? _timer; // Timer to update the clock
+  Timer? _timer;
   String? _userAvatarLink;
-  final String baseUrl = "http://192.168.0.106:5000";
+  final String baseUrl = "${AppConfig.baseUrl}";
 
   @override
   void initState() {
@@ -40,7 +43,6 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
     WidgetsBinding.instance.addObserver(this);
     _currentTime = DateTime.now();
 
-    // Update time every second
     _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (mounted) {
         setState(() {
@@ -49,48 +51,42 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
       }
     });
 
-    // Rotate animation for clock (remains but is not used to rotate the icon anymore)
     _rotateController = AnimationController(
       duration: const Duration(seconds: 60),
       vsync: this,
     )..repeat();
 
-    // Pulse animation for avatar
     _pulseController = AnimationController(
       duration: const Duration(seconds: 2),
       vsync: this,
     )..repeat();
 
-    // Slide animation for clock card
     _clockSlideController = AnimationController(
       duration: const Duration(milliseconds: 800),
       vsync: this,
     )..forward();
 
-    // Scale animation for weather card
     _weatherScaleController = AnimationController(
       duration: const Duration(milliseconds: 900),
       vsync: this,
     )..forward();
 
-    // Slide animation for date card
     _dateSlideController = AnimationController(
       duration: const Duration(milliseconds: 1000),
       vsync: this,
     )..forward();
 
-    // Bounce animation for packages
     _packageBounceController = AnimationController(
       duration: const Duration(milliseconds: 1200),
       vsync: this,
     )..forward();
 
-    // Load avatar
     _loadUserAvatar();
   }
 
+  /// Fetches the current user's profile avatar link from the backend.
+  /// Falls back to a default test email if no user is authenticated.
   Future<void> _loadUserAvatar() async {
-    // Added fallback to avoid null errors on .toLowerCase()
     String emailRaw = LoginScreen.userEmail ?? FirebaseAuth.instance.currentUser?.email ?? "test@example.com";
     String userEmail = emailRaw.toLowerCase().trim();
 
@@ -109,11 +105,13 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
     }
   }
 
+  /// Returns the current date formatted as 'DD Mon YYYY' (e.g., '12 Jan 2026').
   String _getFormattedDate() {
     final months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     return '${_currentTime.day} ${months[_currentTime.month - 1]} ${_currentTime.year}';
   }
 
+  /// Returns the abbreviated name of the current month.
   String _getMonthName() {
     final months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     return months[_currentTime.month - 1];
@@ -122,7 +120,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _timer?.cancel(); // Cancel timer to prevent memory leaks
+    _timer?.cancel();
     _rotateController.dispose();
     _pulseController.dispose();
     _clockSlideController.dispose();
@@ -135,7 +133,6 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      // Refresh avatar when app comes back to foreground
       _loadUserAvatar();
     }
   }
@@ -143,24 +140,20 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
   @override
   Widget build(BuildContext context) {
     final user = FirebaseAuth.instance.currentUser;
-    // Improved logic for identifying the user display name
     String userEmail = LoginScreen.userEmail ?? user?.email ?? "traveler@gmail.com";
     String displayName = userEmail.contains('@') ? userEmail.split('@')[0] : userEmail;
 
-    // Use green as the primary theme color
     const Color primaryColor = Color(0xFF00ACC1);
-    const Color secondaryColor = Color(0xFF00ACC1); // A slightly darker green shade
+    const Color secondaryColor = Color(0xFF00ACC1);
 
     return Scaffold(
       floatingActionButton: const ChatBotButton(),
       backgroundColor: const Color(0xFFF5F5F7),
       body: Column(
         children: [
-          // --- TOP GREEN HEADER --- (Now Cyan)
           Container(
-
             width: double.infinity,
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 10), // Reduced bottom padding to reveal curve
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 10),
             decoration: const BoxDecoration(
               gradient: LinearGradient(
                 colors: [primaryColor, secondaryColor],
@@ -233,12 +226,10 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
             ),
           ),
 
-          // --- WHITE ANIMATED SECTION ---
           Expanded(
             child: Stack(
               clipBehavior: Clip.antiAlias,
               children: [
-                // The main white background with top curves
                 Container(
                   width: double.infinity,
                   decoration: const BoxDecoration(
@@ -249,7 +240,6 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                     ),
                   ),
                 ),
-                // The content with SlideTransition
                 SlideTransition(
                   position: Tween<Offset>(
                     begin: const Offset(0, 1),
@@ -281,8 +271,6 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
           ),
         ],
       ),
-
-      // --- BOTTOM NAVIGATION BAR ---
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _currentBottomIndex,
         onTap: (index) {
@@ -294,11 +282,11 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
               case 1: nextScreen = const TripPlanningScreen(); break;
               case 2: nextScreen = const BudgetPlannerScreen(); break;
               case 3: nextScreen = const NotificationScreen(); break;
-              case 4: 
+              case 4:
                 nextScreen = const ProfileScreen();
                 Navigator.push(context, MaterialPageRoute(builder: (context) => nextScreen)).then((result) {
                   if (result == true) {
-                    _loadUserAvatar(); // Reload avatar when returning from ProfileScreen
+                    _loadUserAvatar();
                   }
                 });
                 return;
@@ -323,8 +311,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
     );
   }
 
+  /// Builds a card displaying the current time and an animated analog clock.
   Widget _buildClockCard() {
-    // Define the darker background color for blocks
     final Color blockBackgroundColor = Colors.grey.shade100;
 
     return SlideTransition(
@@ -335,12 +323,12 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
       child: Container(
         padding: const EdgeInsets.all(24),
         decoration: BoxDecoration(
-          color: blockBackgroundColor, // Darker block background
+          color: blockBackgroundColor,
           borderRadius: BorderRadius.circular(22),
-          border: Border.all(color: Colors.grey.shade300, width: 1), // Slightly darker border
+          border: Border.all(color: Colors.grey.shade300, width: 1),
           boxShadow: [
             BoxShadow(
-              color: Colors.grey.withOpacity(0.12), // More visible shadow
+              color: Colors.grey.withOpacity(0.12),
               blurRadius: 15,
               offset: const Offset(0, 5),
             ),
@@ -388,6 +376,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
     );
   }
 
+  /// Helper widget that renders the analog clock view using CustomPaint.
   Widget _buildAnalogClock() {
     return Container(
       width: 120,
@@ -420,8 +409,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
     );
   }
 
+  /// Builds a scaled-animated card displaying current weather information.
   Widget _buildWeatherCardLarge() {
-    // Define the darker background color for blocks
     final Color blockBackgroundColor = Colors.grey.shade100;
 
     return ScaleTransition(
@@ -431,12 +420,12 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
       child: Container(
         padding: const EdgeInsets.all(24),
         decoration: BoxDecoration(
-          color: blockBackgroundColor, // Darker block background
+          color: blockBackgroundColor,
           borderRadius: BorderRadius.circular(22),
-          border: Border.all(color: Colors.grey.shade300, width: 1), // Slightly darker border
+          border: Border.all(color: Colors.grey.shade300, width: 1),
           boxShadow: [
             BoxShadow(
-              color: Colors.grey.withOpacity(0.12), // More visible shadow
+              color: Colors.grey.withOpacity(0.12),
               blurRadius: 15,
               offset: const Offset(0, 5),
             ),
@@ -469,8 +458,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
     );
   }
 
+  /// Builds a slide-animated interactive calendar card.
   Widget _buildCalendarCard() {
-    // Define the darker background color for blocks
     final Color blockBackgroundColor = Colors.grey.shade100;
 
     return SlideTransition(
@@ -488,7 +477,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
             builder: (context, child) {
               return Theme(
                 data: Theme.of(context).copyWith(
-                  colorScheme: const ColorScheme.light(primary: Colors.cyan), // Themed date picker
+                  colorScheme: const ColorScheme.light(primary: Colors.cyan),
                 ),
                 child: child!,
               );
@@ -498,12 +487,12 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
         child: Container(
           padding: const EdgeInsets.all(24),
           decoration: BoxDecoration(
-            color: blockBackgroundColor, // Darker block background
+            color: blockBackgroundColor,
             borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: Colors.grey.shade300, width: 1), // Slightly darker border
+            border: Border.all(color: Colors.grey.shade300, width: 1),
             boxShadow: [
               BoxShadow(
-                color: Colors.grey.withOpacity(0.12), // More visible shadow
+                color: Colors.grey.withOpacity(0.12),
                 blurRadius: 15,
                 offset: const Offset(0, 5),
               ),
@@ -515,10 +504,10 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: Colors.cyan.withOpacity(0.1), // Themed icon background
+                  color: Colors.cyan.withOpacity(0.1),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: const Icon(Icons.calendar_today, color: Colors.cyan, size: 32), // Themed icon
+                child: const Icon(Icons.calendar_today, color: Colors.cyan, size: 32),
               ),
               const SizedBox(height: 16),
               const Text(
@@ -541,8 +530,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
     );
   }
 
+  /// Builds a prominent gradient button for navigating to the Tour Packages screen.
   Widget _buildTourPackagesButton() {
-    // Use Cyan as primary for button
     const Color buttonColor = Colors.cyan;
     const Color buttonSecondaryColor = Color(0xFF00ACC1);
 
@@ -562,7 +551,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
             gradient: const LinearGradient(
-              colors: [buttonColor, buttonSecondaryColor], // Themed gradient
+              colors: [buttonColor, buttonSecondaryColor],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),
@@ -592,6 +581,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
   }
 }
 
+/// A custom painter that draws a live analog clock based on the provided [DateTime].
 class _AnalogClockPainter extends CustomPainter {
   final DateTime dateTime;
   _AnalogClockPainter(this.dateTime);

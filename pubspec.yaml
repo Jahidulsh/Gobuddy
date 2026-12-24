@@ -1,5 +1,5 @@
 name: gobuddy
-description: "ai based travel assistant app"
+description: "AI-based travel assistant app"
 publish_to: 'none'
 
 version: 1.0.0+1
@@ -13,15 +13,15 @@ dependencies:
 
   http: ^1.2.0  # Stable version for compatibility
 
-  # ✅ Local Database
+  # Local Database
   sqflite: ^2.3.0
   path: ^1.9.0
 
-  # ✅ Firebase
+  # Firebase
   firebase_core: ^2.25.4
   firebase_auth: ^4.17.4
 
-  # ✅ UI & Icons
+  # UI & Icons
   cupertino_icons: ^1.0.8
   video_player: ^2.8.1
   visibility_detector: ^0.4.0+2
@@ -33,10 +33,11 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^3.0.0
-  # ✅ Logo change করার জন্য প্যাকেজ
+
+  # Package for generating application launcher icons
   flutter_launcher_icons: "^0.13.1"
 
-# ✅ লোগো কনফিগারেশন (আপনার gobuddylogo.png ব্যবহার করা হয়েছে)
+# Launcher icon configuration using gobuddylogo.png
 flutter_launcher_icons:
   android: "launcher_icon"
   ios: true

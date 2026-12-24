@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-
-// Global variable (App bondho na howa porjonto thakbe)
+import 'config.dart';
+/// Global variable to maintain the total budget during the app session.
 double globalTotalBudget = 0.0;
 
 class WalletScreen extends StatefulWidget {
@@ -16,16 +16,17 @@ class _WalletScreenState extends State<WalletScreen> {
   @override
   void initState() {
     super.initState();
-    // Screen open hole current budget controller-e dekhabe
+    // Populate the controller with the existing budget when the screen opens.
     if (globalTotalBudget > 0) {
       _budgetController.text = globalTotalBudget.toString();
     }
   }
 
+  /// Parses the input and updates the global budget variable.
   void _saveBudget() {
     if (_budgetController.text.isNotEmpty) {
       setState(() {
-        // ✅ Global variable-e data save kora hochche
+        // Update the global budget variable with user input.
         globalTotalBudget = double.tryParse(_budgetController.text) ?? 0.0;
       });
 
@@ -36,6 +37,7 @@ class _WalletScreenState extends State<WalletScreen> {
         ),
       );
 
+      // Close the keyboard after saving.
       FocusScope.of(context).unfocus();
     }
   }
@@ -52,7 +54,7 @@ class _WalletScreenState extends State<WalletScreen> {
       body: SingleChildScrollView(
         child: Column(
           children: [
-            // Top Wallet Header
+            // Header section displaying current budget.
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(30),
@@ -67,7 +69,7 @@ class _WalletScreenState extends State<WalletScreen> {
                   const Text("Current Total Budget", style: TextStyle(color: Colors.white70, fontSize: 16)),
                   const SizedBox(height: 5),
                   Text(
-                    // ✅ BDT symbol add kora hoyeche
+                    // Format the amount to 2 decimal places with the BDT symbol (৳).
                     "৳ ${globalTotalBudget.toStringAsFixed(2)}",
                     style: const TextStyle(color: Colors.white, fontSize: 35, fontWeight: FontWeight.bold),
                   ),
@@ -77,7 +79,7 @@ class _WalletScreenState extends State<WalletScreen> {
 
             const SizedBox(height: 40),
 
-            // Input Section
+            // User input section for budget updates.
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 25),
               child: Column(
@@ -103,7 +105,7 @@ class _WalletScreenState extends State<WalletScreen> {
                       style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                       decoration: const InputDecoration(
                         hintText: "Enter amount (e.g. 5000)",
-                        // ✅ Prefix BDT kora hoyeche
+                        // Prefixing the BDT symbol inside the input field.
                         prefixText: "৳ ",
                         prefixStyle: TextStyle(color: Color(0xFF3285E1), fontWeight: FontWeight.bold),
                         border: InputBorder.none,
@@ -113,7 +115,7 @@ class _WalletScreenState extends State<WalletScreen> {
                   ),
                   const SizedBox(height: 30),
 
-                  // Save Button
+                  // Button to commit the changes to the global variable.
                   SizedBox(
                     width: double.infinity,
                     height: 55,

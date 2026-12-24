@@ -6,12 +6,16 @@ import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'login_screen.dart';
 import 'chat_overlay.dart';
+import 'config.dart';
+/// A data model representing a single activity planned for a trip.
 class Activity {
   String name;
   double cost;
   Activity({required this.name, required this.cost});
 }
 
+/// A screen that allows users to create and manage a daily itinerary
+/// for a selected date range, including adding activities and their costs.
 class ItineraryScreen extends StatefulWidget {
   final DateTime startDate;
   final DateTime endDate;
@@ -23,11 +27,9 @@ class ItineraryScreen extends StatefulWidget {
 }
 
 class _ItineraryScreenState extends State<ItineraryScreen> {
-  // ✅ Map to store list of activities for each day
   final Map<int, List<Activity>> _dayPlans = {};
   bool _isSaving = false;
 
-  // Animated Background Variables
   List<Color> _colorList = [const Color(0xFF1CB5D1), const Color(0xFF4CAF50)];
   Alignment _begin = Alignment.topLeft;
   Alignment _end = Alignment.bottomRight;
@@ -47,6 +49,7 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
     });
   }
 
+  /// Initializes the itinerary map with empty lists for each day of the trip.
   void _initializeData() {
     int dayCount = widget.endDate.difference(widget.startDate).inDays + 1;
     for (int i = 1; i <= dayCount; i++) {
@@ -54,11 +57,16 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
     }
   }
 
+  /// Calculates the total cost of all activities planned for a specific day.
+  ///
+  /// Parameters:
+  ///   dayNumber (int): The day of the trip to calculate the total for.
   double _calculateDayTotal(int dayNumber) {
     return _dayPlans[dayNumber]!.fold(0, (sum, item) => sum + item.cost);
   }
 
-  // --- LOGIC: ADD ACTIVITIES ---
+  /// Navigates to the search screen to find an activity. If a valid activity
+  /// is selected, prompts the user to enter a cost for it.
   void _searchAndAddActivity(int dayNumber) async {
     final result = await Navigator.push(
       context,
@@ -69,14 +77,16 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
     }
   }
 
+  /// Displays a dialog for the user to input the cost of a discovered activity.
   void _showPriceInputDialog(int dayNumber, String placeName) {
-    TextEditingController _costController = TextEditingController();
+    TextEditingController costController = TextEditingController();
+
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
         title: Text("Cost for $placeName"),
         content: TextField(
-          controller: _costController,
+          controller: costController,
           keyboardType: TextInputType.number,
           decoration: const InputDecoration(hintText: "Enter amount", prefixText: "BDT "),
         ),
@@ -86,7 +96,7 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
               setState(() {
                 _dayPlans[dayNumber]!.add(Activity(
                   name: placeName,
-                  cost: double.tryParse(_costController.text) ?? 0.0,
+                  cost: double.tryParse(costController.text) ?? 0.0,
                 ));
               });
               Navigator.pop(context);
@@ -98,9 +108,11 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
     );
   }
 
+  /// Displays a dialog allowing the user to manually enter an activity's name and cost.
   void _manualAddActivity(int dayNumber) {
-    TextEditingController _nameController = TextEditingController();
-    TextEditingController _costController = TextEditingController();
+    TextEditingController nameController = TextEditingController();
+    TextEditingController costController = TextEditingController();
+
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
@@ -108,18 +120,18 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            TextField(controller: _nameController, decoration: const InputDecoration(hintText: "What's the plan?")),
-            TextField(controller: _costController, keyboardType: TextInputType.number, decoration: const InputDecoration(hintText: "Cost", prefixText: "BDT ")),
+            TextField(controller: nameController, decoration: const InputDecoration(hintText: "What's the plan?")),
+            TextField(controller: costController, keyboardType: TextInputType.number, decoration: const InputDecoration(hintText: "Cost", prefixText: "BDT ")),
           ],
         ),
         actions: [
           ElevatedButton(
             onPressed: () {
-              if (_nameController.text.isNotEmpty) {
+              if (nameController.text.isNotEmpty) {
                 setState(() {
                   _dayPlans[dayNumber]!.add(Activity(
-                    name: _nameController.text,
-                    cost: double.tryParse(_costController.text) ?? 0.0,
+                    name: nameController.text,
+                    cost: double.tryParse(costController.text) ?? 0.0,
                   ));
                 });
                 Navigator.pop(context);
@@ -132,7 +144,8 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
     );
   }
 
-  // ✅ UPDATED: SAVE TO BACKEND SQLITE (CSV Logic Bad dewa hoyeche)
+  /// Packages the structured itinerary data and sends a POST request
+  /// to save it to the backend database.
   Future<void> _saveToDatabase() async {
     setState(() => _isSaving = true);
 
@@ -149,15 +162,13 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
       return;
     }
 
-    // Backend Endpoint
-    final url = Uri.parse("http://192.168.0.106:5000/save_itinerary");
+    final url = Uri.parse("${AppConfig.baseUrl}/save_itinerary");
 
     try {
       final response = await http.post(
         url,
         headers: {"Content-Type": "application/json"},
         body: jsonEncode({
-          // ✅ LoginScreen theke real email nichche
           "email": LoginScreen.userEmail ?? "siam123@gmail.com",
           "trip_name": "Trip ${DateFormat('dd-MMM').format(widget.startDate)}",
           "destination": "Bangladesh Tour",
@@ -179,6 +190,7 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
     }
   }
 
+  /// Displays a success dialog upon successfully saving the itinerary to the database.
   void _showSuccessDialog() {
     showDialog(
       context: context,
@@ -219,7 +231,7 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
                   : Padding(
                 padding: const EdgeInsets.all(20.0),
                 child: ElevatedButton(
-                  onPressed: _saveToDatabase, // ✅ Notun Backend Logic
+                  onPressed: _saveToDatabase,
                   style: ElevatedButton.styleFrom(minimumSize: const Size(double.infinity, 55), backgroundColor: Colors.white),
                   child: const Text("SAVE ITINERARY", style: TextStyle(color: Color(0xFF1CB5D1), fontWeight: FontWeight.bold)),
                 ),
@@ -231,6 +243,7 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
     );
   }
 
+  /// Builds the top header row featuring a back button and title.
   Widget _buildHeader() {
     return Padding(
       padding: const EdgeInsets.all(20.0),
@@ -243,6 +256,8 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
     );
   }
 
+  /// Builds a visual card for a specific day, listing activities, costs,
+  /// and providing buttons to add new activities.
   Widget _buildDayCard(int dayNumber) {
     double total = _calculateDayTotal(dayNumber);
     return Container(

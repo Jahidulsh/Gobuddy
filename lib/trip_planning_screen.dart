@@ -1,10 +1,13 @@
-import 'dart:async'; // Timer-er jonno proyojon
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'itinerary_screen.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'login_screen.dart';
 import 'chat_overlay.dart';
+import 'config.dart';
+/// A screen that allows users to plan a trip by selecting dates
+/// and viewing or managing their saved itineraries.
 class TripPlanningScreen extends StatefulWidget {
   const TripPlanningScreen({super.key});
 
@@ -19,12 +22,12 @@ class _TripPlanningScreenState extends State<TripPlanningScreen> {
   List<dynamic> savedPlansFromDB = [];
   bool isLoadingPlans = false;
 
-  // --- ANIMATION LOGIC ---
+  // Animation Logic: Background color transition
   List<Color> colorList = [
-    const Color(0xFFE0F7FA), // Light Cyan (Thik kora hoyeche)
-    const Color(0xFFF1F8E9), // Light Green (Thik kora hoyeche)
-    const Color(0xFFFFF3E0), // Light Orange (Thik kora hoyeche)
-    const Color(0xFFF3E5F5), // Light Purple (Thik kora hoyeche)
+    const Color(0xFFE0F7FA), // Light Cyan
+    const Color(0xFFF1F8E9), // Light Green
+    const Color(0xFFFFF3E0), // Light Orange
+    const Color(0xFFF3E5F5), // Light Purple
   ];
   int colorIndex = 0;
   Timer? timer;
@@ -32,7 +35,7 @@ class _TripPlanningScreenState extends State<TripPlanningScreen> {
   @override
   void initState() {
     super.initState();
-    // Protikhon color change hobe smooth vabe
+    // Periodically change the background color for a smooth transition effect
     timer = Timer.periodic(const Duration(seconds: 4), (timer) {
       if (mounted) {
         setState(() {
@@ -44,29 +47,30 @@ class _TripPlanningScreenState extends State<TripPlanningScreen> {
 
   @override
   void dispose() {
-    timer?.cancel(); // Screen bondho hole timer stop hobe
+    // Cancel the timer when the screen is disposed to avoid memory leaks
+    timer?.cancel();
     super.dispose();
   }
 
-  // --- LOGIC: FETCH SAVED PLANS ---
+  /// Fetches saved plans from the database for the current user.
   Future<void> _fetchSavedPlansFromDB(StateSetter? setModalState) async {
     if (!mounted) return;
-    
+
     setState(() => isLoadingPlans = true);
     if (setModalState != null) {
       setModalState(() {});
     }
-    
-    String email = LoginScreen.userEmail ?? "siam123@gmail.com";
-    final url = Uri.parse("http://192.168.0.106:5000/get_itineraries/$email");
+
+    String email = LoginScreen.userEmail ?? "testuser@gmail.com";
+    final url = Uri.parse("${AppConfig.baseUrl}/get_itineraries/$email");
 
     try {
-      debugPrint("🔄 Fetching itineraries for: $email");
+      debugPrint("Fetching itineraries for: $email");
       final response = await http.get(url).timeout(const Duration(seconds: 15));
-      
-      debugPrint("📡 Response status: ${response.statusCode}");
-      debugPrint("📝 Response body: ${response.body}");
-      
+
+      debugPrint("Response status: ${response.statusCode}");
+      debugPrint("Response body: ${response.body}");
+
       if (response.statusCode == 200) {
         if (response.body.isEmpty) {
           setState(() {
@@ -78,11 +82,11 @@ class _TripPlanningScreenState extends State<TripPlanningScreen> {
           }
           return;
         }
-        
+
         try {
           var data = json.decode(response.body);
-          debugPrint("📊 Parsed data: $data");
-          
+          debugPrint("Parsed data: $data");
+
           if (mounted) {
             setState(() {
               savedPlansFromDB = data is List ? data : [];
@@ -90,7 +94,7 @@ class _TripPlanningScreenState extends State<TripPlanningScreen> {
             });
           }
         } catch (parseError) {
-          debugPrint("❌ Parse error: $parseError");
+          debugPrint("Parse error: $parseError");
           if (mounted) {
             setState(() {
               savedPlansFromDB = [];
@@ -99,7 +103,7 @@ class _TripPlanningScreenState extends State<TripPlanningScreen> {
           }
         }
       } else {
-        debugPrint("❌ Server error: ${response.statusCode}");
+        debugPrint("Server error: ${response.statusCode}");
         if (mounted) {
           setState(() {
             savedPlansFromDB = [];
@@ -107,12 +111,12 @@ class _TripPlanningScreenState extends State<TripPlanningScreen> {
           });
         }
       }
-      
+
       if (setModalState != null) {
         setModalState(() {});
       }
     } catch (e) {
-      debugPrint("❌ Network error: $e");
+      debugPrint("Network error: $e");
       if (mounted) {
         setState(() {
           savedPlansFromDB = [];
@@ -125,32 +129,32 @@ class _TripPlanningScreenState extends State<TripPlanningScreen> {
     }
   }
 
-  // --- HELPER: GET ITINERARIES (for FutureBuilder) ---
+  /// Helper used by FutureBuilder to retrieve itineraries.
   Future<List<dynamic>> _getItineraries() async {
-    String email = LoginScreen.userEmail ?? "siam123@gmail.com";
-    final url = Uri.parse("http://192.168.0.106:5000/get_itineraries/$email");
+    String email = LoginScreen.userEmail ?? "testuser@gmail.com";
+    final url = Uri.parse("${AppConfig.baseUrl}/get_itineraries/$email");
 
     try {
-      debugPrint("🔄 Fetching itineraries for: $email");
+      debugPrint("Fetching itineraries for: $email");
       final response = await http.get(url).timeout(const Duration(seconds: 15));
-      
-      debugPrint("📡 Response status: ${response.statusCode}");
-      
+
+      debugPrint("Response status: ${response.statusCode}");
+
       if (response.statusCode == 200 && response.body.isNotEmpty) {
         var data = json.decode(response.body);
-        debugPrint("📊 Found ${(data is List ? data.length : 0)} itineraries");
+        debugPrint("Found ${(data is List ? data.length : 0)} itineraries");
         return data is List ? data : [];
       }
       return [];
     } catch (e) {
-      debugPrint("❌ Error: $e");
+      debugPrint("Error retrieving itineraries: $e");
       rethrow;
     }
   }
 
-  // --- LOGIC: DELETE PLAN (Updated) ---
+  /// Deletes a specific plan and refreshes the modal view.
   Future<void> _deletePlanAndRefresh(int id, BuildContext modalContext) async {
-    final url = Uri.parse("http://192.168.0.106:5000/delete_itinerary/$id");
+    final url = Uri.parse("${AppConfig.baseUrl}/delete_itinerary/$id");
     try {
       final response = await http.delete(url);
       if (response.statusCode == 200) {
@@ -160,12 +164,11 @@ class _TripPlanningScreenState extends State<TripPlanningScreen> {
             backgroundColor: Colors.red,
           ),
         );
-        
-        // Close the modal and refresh
+
+        // Close the modal and refresh by reopening after a short delay
         if (modalContext.mounted) {
           Navigator.pop(modalContext);
         }
-        // Reopen with fresh data
         Future.delayed(const Duration(milliseconds: 300), () {
           if (mounted) {
             _showSavedPlans(context);
@@ -183,7 +186,7 @@ class _TripPlanningScreenState extends State<TripPlanningScreen> {
     }
   }
 
-  // --- BOOKMARK BOTTOM SHEET ---
+  /// Opens a bottom sheet to display saved itineraries.
   void _showSavedPlans(BuildContext context) {
     showModalBottomSheet(
       context: context,
@@ -255,7 +258,7 @@ class _TripPlanningScreenState extends State<TripPlanningScreen> {
             }
 
             List<dynamic> plans = snapshot.data ?? [];
-            
+
             return Container(
               padding: const EdgeInsets.all(20),
               height: 550,
@@ -267,17 +270,17 @@ class _TripPlanningScreenState extends State<TripPlanningScreen> {
                   const SizedBox(height: 10),
                   plans.isEmpty
                       ? const Expanded(
-                          child: Center(
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(Icons.folder_open, color: Colors.grey, size: 48),
-                                SizedBox(height: 16),
-                                Text("No saved itineraries yet.\nStart planning your next trip!"),
-                              ],
-                            ),
-                          ),
-                        )
+                    child: Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.folder_open, color: Colors.grey, size: 48),
+                          SizedBox(height: 16),
+                          Text("No saved itineraries yet.\nStart planning your next trip!"),
+                        ],
+                      ),
+                    ),
+                  )
                       : Expanded(
                     child: ListView.builder(
                       itemCount: plans.length,
@@ -328,6 +331,7 @@ class _TripPlanningScreenState extends State<TripPlanningScreen> {
     );
   }
 
+  /// Opens the native date picker for start or end date selection.
   Future<void> _selectDate(BuildContext context, bool isStartDate) async {
     final DateTime? picked = await showDatePicker(
       context: context,
@@ -347,19 +351,19 @@ class _TripPlanningScreenState extends State<TripPlanningScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       floatingActionButton: const ChatBotButton(),
-      // Main background ekhon animated
+      // Main background with animated color transitions
       body: AnimatedContainer(
-        duration: const Duration(seconds: 3), // Color transition speed
+        duration: const Duration(seconds: 3),
         curve: Curves.easeInOut,
         decoration: BoxDecoration(
-          color: colorList[colorIndex], // Animated Color selection
+          color: colorList[colorIndex],
         ),
         child: CustomScrollView(
           slivers: [
             SliverAppBar(
               expandedHeight: 250.0,
               pinned: true,
-              backgroundColor: Colors.transparent, // AppBar transparent kora hoyeche
+              backgroundColor: Colors.transparent,
               elevation: 0,
               leading: IconButton(
                 icon: const CircleAvatar(backgroundColor: Colors.white70, child: Icon(Icons.arrow_back, color: Colors.black)),
@@ -443,6 +447,7 @@ class _TripPlanningScreenState extends State<TripPlanningScreen> {
     );
   }
 
+  /// Builds a stylized input box for date selection.
   Widget _buildInputBox({required String label, required Widget child, VoidCallback? onTap}) {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(label, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),

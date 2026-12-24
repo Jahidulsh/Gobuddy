@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
-import 'wallet_screen.dart'; // globalTotalBudget access করার জন্য
-import 'login_screen.dart';  // userEmail access করার জন্য
-
+import 'wallet_screen.dart';
+import 'login_screen.dart';
+import 'config.dart';
+/// A screen that allows users to view their total budget,
+/// track their expenses, and add or delete specific expense items.
 class BudgetPlannerScreen extends StatefulWidget {
   const BudgetPlannerScreen({super.key});
 
@@ -21,7 +23,11 @@ class _BudgetPlannerScreenState extends State<BudgetPlannerScreen> {
     _fetchExpenses();
   }
 
-  // মেসেজ দেখানোর জন্য হেল্পার ফাংশন
+  /// Displays a brief SnackBar message at the bottom of the screen.
+  ///
+  /// Parameters:
+  ///   message (String): The text to display.
+  ///   isError (bool): If true, displays a red background; otherwise green.
   void _showMessage(String message, {bool isError = false}) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -32,13 +38,14 @@ class _BudgetPlannerScreenState extends State<BudgetPlannerScreen> {
     );
   }
 
-  // --- API: ডাটাবেস থেকে সব খরচ নিয়ে আসা ---
+  /// Retrieves the list of saved expenses for the logged-in user from the database.
+  /// Updates the UI with the fetched data.
   Future<void> _fetchExpenses() async {
     if (!mounted) return;
     setState(() => _isLoading = true);
 
     String email = LoginScreen.userEmail ?? "siam123@gmail.com";
-    final url = Uri.parse("http://192.168.0.106:5000/get_expenses/$email");
+    final url = Uri.parse("${AppConfig.baseUrl}/get_expenses/$email");
 
     try {
       final response = await http.get(url);
@@ -59,10 +66,14 @@ class _BudgetPlannerScreenState extends State<BudgetPlannerScreen> {
     }
   }
 
-  // --- API: নতুন খরচ ডাটাবেসে সেভ করা ---
+  /// Sends a new expense item to the backend API to be saved in the database.
+  ///
+  /// Parameters:
+  ///   title (String): The name or description of the expense.
+  ///   amount (double): The cost of the expense.
   Future<void> _saveExpenseToDatabase(String title, double amount) async {
     String email = LoginScreen.userEmail ?? "siam123@gmail.com";
-    final url = Uri.parse("http://192.168.0.106:5000/add_expense");
+    final url = Uri.parse("${AppConfig.baseUrl}/add_expense");
 
     try {
       final response = await http.post(
@@ -76,11 +87,10 @@ class _BudgetPlannerScreenState extends State<BudgetPlannerScreen> {
       );
 
       if (response.statusCode == 200 || response.statusCode == 201) {
-        // ✅ সফলভাবে সেভ হলে স্ক্রিনে মেসেজ দেখাবে
-        _showMessage("Expense Saved Successfully! ✅");
+        _showMessage("Expense Saved Successfully! ");
         _fetchExpenses();
       } else {
-        _showMessage("Failed to save to Database! ❌", isError: true);
+        _showMessage("Failed to save to Database! ", isError: true);
         debugPrint("Server Error (Add): ${response.body}");
       }
     } catch (e) {
@@ -89,9 +99,12 @@ class _BudgetPlannerScreenState extends State<BudgetPlannerScreen> {
     }
   }
 
-  // --- API: ডাটাবেস থেকে খরচ ডিলিট করা ---
+  /// Deletes a specific expense item from the database using its ID.
+  ///
+  /// Parameters:
+  ///   id (int): The unique identifier of the expense to be removed.
   Future<void> _deleteExpense(int id) async {
-    final url = Uri.parse("http://192.168.0.106:5000/delete_expense/$id");
+    final url = Uri.parse("${AppConfig.baseUrl}/delete_expense/$id");
     try {
       final response = await http.delete(url);
       if (response.statusCode == 200) {
@@ -103,8 +116,10 @@ class _BudgetPlannerScreenState extends State<BudgetPlannerScreen> {
     }
   }
 
+  /// Calculates the total sum of all fetched expenses.
   double get _totalExpense => _expenses.fold(0.0, (sum, item) => sum + (double.tryParse(item['amount'].toString()) ?? 0.0));
 
+  /// Opens an alert dialog allowing the user to input a new expense title and amount.
   void _addExpenseDialog() {
     TextEditingController titleController = TextEditingController();
     TextEditingController amountController = TextEditingController();
@@ -149,7 +164,6 @@ class _BudgetPlannerScreenState extends State<BudgetPlannerScreen> {
       ),
       body: Column(
         children: [
-          // SUMMARY SECTION
           Container(
             padding: const EdgeInsets.all(20),
             color: const Color(0xFF3285E1),
@@ -162,8 +176,6 @@ class _BudgetPlannerScreenState extends State<BudgetPlannerScreen> {
               ],
             ),
           ),
-
-          // LIST SECTION
           Expanded(
             child: _isLoading
                 ? const Center(child: CircularProgressIndicator())
@@ -184,8 +196,6 @@ class _BudgetPlannerScreenState extends State<BudgetPlannerScreen> {
               },
             ),
           ),
-
-          // ADD BUTTON AT BOTTOM
           Padding(
             padding: const EdgeInsets.all(16.0),
             child: ElevatedButton.icon(
@@ -200,6 +210,15 @@ class _BudgetPlannerScreenState extends State<BudgetPlannerScreen> {
     );
   }
 
+  /// Builds a stylized summary column displaying a label and a formatted currency amount.
+  ///
+  /// Parameters:
+  ///   label (String): The title of the summary item (e.g., "Total Budget").
+  ///   amount (double): The numerical value to display.
+  ///   color (Color): The text color applied to the amount.
+  ///
+  /// Returns:
+  ///   Widget: A column containing the text widgets.
   Widget _buildSummaryItem(String label, double amount, Color color) {
     return Column(
       children: [

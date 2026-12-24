@@ -2,7 +2,11 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'explore_screen.dart';
 import 'login_register_screen.dart';
+import 'config.dart';
 
+/// An onboarding screen that displays a full-screen background image,
+/// the app logo, and navigation controls allowing the user to either skip
+/// directly to authentication or proceed to the explore screen.
 class OnboardingScreen extends StatelessWidget {
   const OnboardingScreen({super.key});
 
@@ -11,7 +15,7 @@ class OnboardingScreen extends StatelessWidget {
     return Scaffold(
       body: Stack(
         children: [
-          // 1. Background Image
+          // Background Image
           Container(
             decoration: const BoxDecoration(
               image: DecorationImage(
@@ -21,18 +25,17 @@ class OnboardingScreen extends StatelessWidget {
             ),
           ),
 
-          // 2. Dark overlay for readability
+          // Dark overlay for text readability
           Container(
             color: Colors.black.withValues(alpha: 0.4),
           ),
 
-          // 3. Content Layout
+          // Content Layout
           SafeArea(
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
               child: Column(
                 children: [
-                  // Top bar: Logo and Bookmark
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: const [
@@ -50,21 +53,18 @@ class OnboardingScreen extends StatelessWidget {
 
                   const Spacer(flex: 2),
 
-                  // Center Content
-
-
                   const Spacer(flex: 1),
 
-                  // 4. Bottom Action Bar
+                  // Bottom Action Bar
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      // --- UPGRADED SKIP BUTTON (PILL STYLE) ---
+                      // Skip Button
                       ClipRRect(
                         borderRadius: BorderRadius.circular(30),
                         child: BackdropFilter(
                           filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-                          child: InkWell( // Use InkWell for better touch feedback
+                          child: InkWell(
                             onTap: () {
                               Navigator.push(
                                 context,
@@ -73,7 +73,7 @@ class OnboardingScreen extends StatelessWidget {
                             },
                             borderRadius: BorderRadius.circular(30),
                             child: Container(
-                              height: 56, // Same height as the Next button
+                              height: 56,
                               padding: const EdgeInsets.symmetric(horizontal: 28),
                               decoration: BoxDecoration(
                                 color: Colors.white.withValues(alpha: 0.1),
@@ -97,7 +97,7 @@ class OnboardingScreen extends StatelessWidget {
                           ),
                         ),
                       ),
-                      // Next Circular Button
+                      // Next Button
                       Container(
                         decoration: const BoxDecoration(
                           shape: BoxShape.circle,

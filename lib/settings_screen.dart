@@ -6,7 +6,9 @@ import 'change_password_screen.dart';
 import 'account_information_screen.dart';
 import 'login_screen.dart';
 import 'login_register_screen.dart';
-
+import 'config.dart';
+/// A screen that provides user settings, including account management,
+/// password changes, and account deletion.
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
 
@@ -15,7 +17,7 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  final String baseUrl = "http://192.168.0.100:5000";
+  final String baseUrl = "${AppConfig.baseUrl}";
   bool _isDeleting = false;
   final TextEditingController _deletePasswordController = TextEditingController();
 
@@ -25,6 +27,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     super.dispose();
   }
 
+  /// Sends a request to the backend to delete the user's account.
   Future<void> _deleteAccount() async {
     String email = LoginScreen.userEmail ?? "test@example.com";
     String password = _deletePasswordController.text;
@@ -50,18 +53,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
       if (response.statusCode == 200 && data["status"] == "success") {
         _showSnackBar("Account deleted successfully", Colors.green);
-        
-        // Clear user data
+
+        // Reset global states
         LoginScreen.userEmail = null;
         globalTotalBudget = 0.0;
 
-        // Navigate to login screen
+        // Navigate to the login/register screen and clear the navigation stack
         Future.delayed(const Duration(milliseconds: 500), () {
           if (mounted) {
             Navigator.pushAndRemoveUntil(
               context,
               MaterialPageRoute(builder: (context) => const LoginRegisterScreen()),
-              (route) => false,
+                  (route) => false,
             );
           }
         });
@@ -69,7 +72,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         _showSnackBar(data["message"] ?? "Failed to delete account", Colors.red);
       }
     } catch (e) {
-      debugPrint("Error: $e");
+      debugPrint("Error deleting account: $e");
       _showSnackBar("Error deleting account: $e", Colors.red);
     } finally {
       setState(() => _isDeleting = false);
@@ -88,7 +91,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // বর্তমান থিম (ডার্ক/লাইট) চেক করার জন্য
+    // Determine the current theme brightness for dynamic coloring
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final iconColor = isDark ? Colors.white70 : Colors.black87;
     final textColor = isDark ? Colors.white : Colors.black;
@@ -109,10 +112,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          // --- ACCOUNT SETTINGS ---
+          // ACCOUNT SETTINGS SECTION
           _buildSectionHeader("Account Settings"),
 
-          // Account Information
           _buildSettingItem(Icons.person_outline, "Account Information", () {
             Navigator.push(
               context,
@@ -120,7 +122,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
             );
           }, iconColor, textColor),
 
-          // ✅ Change Password কানেকশন এখানে করা হয়েছে
           _buildSettingItem(Icons.lock_reset_outlined, "Change Password", () {
             Navigator.push(
               context,
@@ -130,27 +131,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
           const Divider(height: 40),
 
-          // --- PRIVACY & SUPPORT ---
+          // PRIVACY & SUPPORT SECTION
           _buildSectionHeader("Privacy & Support"),
           _buildSettingItem(Icons.lock_outline, "Privacy Policy", () {
-            // Privacy policy logic
+            // Placeholder for privacy policy logic
           }, iconColor, textColor),
 
           _buildSettingItem(Icons.help_outline, "Help Center", () {
-            // Help center logic
+            // Placeholder for help center logic
           }, iconColor, textColor),
 
           _buildSettingItem(Icons.info_outline, "About App", () {
-            // About app logic
+            // Placeholder for about app logic
           }, iconColor, textColor),
 
           const SizedBox(height: 40),
 
-          // --- DELETE ACCOUNT BUTTON ---
+          // DELETE ACCOUNT ACTION
           Center(
             child: TextButton(
               onPressed: () {
-                // একাউন্ট ডিলিট করার আগে সাধারণত একটি কনফার্মেশন ডায়ালগ দেখানো ভালো
                 _showDeleteConfirmDialog(context);
               },
               child: const Text(
@@ -164,7 +164,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  // --- UI Helpers ---
   Widget _buildSectionHeader(String title) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 15),
@@ -197,7 +196,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  // একাউন্ট ডিলিট করার কনফার্মেশন ডায়ালগ
+  /// Displays a confirmation dialog before proceeding with account deletion.
   void _showDeleteConfirmDialog(BuildContext context) {
     _deletePasswordController.clear();
     showDialog(
@@ -247,10 +246,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
             },
             child: _isDeleting
                 ? const SizedBox(
-                    height: 20,
-                    width: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
+              height: 20,
+              width: 20,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
                 : const Text("Delete", style: TextStyle(color: Colors.red)),
           ),
         ],

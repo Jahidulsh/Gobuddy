@@ -1,17 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
-import 'firebase_options.dart';
+import 'base.dart';
 import 'splash_screen.dart';
+import 'config.dart';
 
-// Global variable: App cholakalin budget store korbe
+/// Global variable to store the total budget during the app's runtime.
 double globalTotalBudget = 0.0;
 
+/// Stores the currently logged-in user's email address.
 String? loggedInUserEmail;
-void main() async {
 
+/// Initializes the Flutter application, configures Firebase, and starts the app.
+///
+/// Returns:
+///   void
+void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // 🔥 Initialize Firebase
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
@@ -19,10 +24,18 @@ void main() async {
   runApp(const MyApp());
 }
 
+/// The root widget of the Flutter application.
 class MyApp extends StatefulWidget {
   const MyApp({super.key});
 
-  // ✅ ERROR FIX: Ei method-ti Settings Screen theke 'changeTheme' access korte sahajyo korbe
+  /// Allows descendant widgets (like a Settings Screen) to access
+  /// the state of MyApp, primarily for changing the app theme.
+  ///
+  /// Parameters:
+  ///   context (BuildContext): The build context of the calling widget.
+  ///
+  /// Returns:
+  ///   _MyAppState: The state object of MyApp.
   static _MyAppState of(BuildContext context) =>
       context.findAncestorStateOfType<_MyAppState>()!;
 
@@ -31,23 +44,34 @@ class MyApp extends StatefulWidget {
 }
 
 class _MyAppState extends State<MyApp> {
-  // Manual toggle control korar jonno themeMode variable
   ThemeMode _themeMode = ThemeMode.system;
 
-  // Ei function-ti call korle puro App-er theme change hobe
+  /// Updates the application's overall theme mode (Light/Dark/System).
+  ///
+  /// Parameters:
+  ///   themeMode (ThemeMode): The new theme mode to be applied.
+  ///
+  /// Returns:
+  ///   void
   void changeTheme(ThemeMode themeMode) {
     setState(() {
       _themeMode = themeMode;
     });
   }
 
+  /// Builds the root MaterialApp, configuring light and dark themes
+  /// and setting the initial routing screen.
+  ///
+  /// Parameters:
+  ///   context (BuildContext): The build context provided by Flutter.
+  ///
+  /// Returns:
+  ///   Widget: The configured MaterialApp.
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'Travel App',
-
-      // ✅ Light Mode Configuration
       theme: ThemeData(
         brightness: Brightness.light,
         primaryColor: const Color(0xFF1CB5D1),
@@ -58,8 +82,6 @@ class _MyAppState extends State<MyApp> {
           elevation: 0,
         ),
       ),
-
-      // ✅ Dark Mode Configuration
       darkTheme: ThemeData(
         brightness: Brightness.dark,
         scaffoldBackgroundColor: const Color(0xFF121212),
@@ -69,10 +91,7 @@ class _MyAppState extends State<MyApp> {
           elevation: 0,
         ),
       ),
-
-      // 💡 System mode er poriborte amader state variable thakbe
       themeMode: _themeMode,
-
       home: const SplashScreen(),
     );
   }

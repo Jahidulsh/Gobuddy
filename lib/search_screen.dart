@@ -3,7 +3,9 @@ import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'detail_screen.dart';
 import 'chat_overlay.dart';
-
+import 'config.dart';
+/// A screen that allows users to search for travel destinations.
+/// It supports category filtering and provides real-time search results.
 class SearchScreen extends StatefulWidget {
   final bool isSelectionMode;
 
@@ -25,11 +27,12 @@ class _SearchScreenState extends State<SearchScreen> {
   @override
   void initState() {
     super.initState();
-    // ✅ স্ক্রিন ওপেন হওয়ার সাথে সাথে সব ডাটা লোড করার জন্য কল করা হয়েছে
+    // Fetch all available data when the screen is first initialized
     _fetchPlaces("");
   }
 
-  // --- API CONNECTION ---
+  /// Communicates with the backend API to fetch destination data based on
+  /// the search query and the selected category.
   Future<void> _fetchPlaces(String query) async {
     setState(() {
       _isLoading = true;
@@ -37,8 +40,8 @@ class _SearchScreenState extends State<SearchScreen> {
     });
 
     try {
-      // আপনার পিসির আইপি সঠিক আছে কি না নিশ্চিত হয়ে নিন
-      final url = Uri.parse('http://192.168.0.100:5000/search');
+      // Ensure the IP address matches your local backend server environment
+      final url = Uri.parse('${AppConfig.baseUrl}/search');
       final response = await http.post(
         url,
         headers: {"Content-Type": "application/json"},
@@ -55,7 +58,7 @@ class _SearchScreenState extends State<SearchScreen> {
         });
       }
     } catch (e) {
-      debugPrint("Error: $e");
+      debugPrint("Error fetching places: $e");
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -67,7 +70,10 @@ class _SearchScreenState extends State<SearchScreen> {
       floatingActionButton: const ChatBotButton(),
       backgroundColor: Colors.blueGrey[900],
       appBar: AppBar(
-        title: const Text("Explore", style: TextStyle(color: Color(0xFF1CB5D1), fontWeight: FontWeight.bold, fontSize: 24)),
+        title: const Text(
+            "Explore",
+            style: TextStyle(color: Color(0xFF1CB5D1), fontWeight: FontWeight.bold, fontSize: 24)
+        ),
         backgroundColor: Colors.transparent,
         elevation: 0,
         centerTitle: true,
@@ -78,7 +84,7 @@ class _SearchScreenState extends State<SearchScreen> {
       ),
       body: Column(
         children: [
-          // --- SEARCH BAR ---
+          // Search Input Bar
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
             child: Container(
@@ -90,7 +96,7 @@ class _SearchScreenState extends State<SearchScreen> {
               child: TextField(
                 controller: _searchController,
                 style: const TextStyle(color: Colors.white),
-                onChanged: (val) => _fetchPlaces(val), // ইনপুট দিলেই সার্চ হবে
+                onChanged: (val) => _fetchPlaces(val), // Triggers search on every keystroke
                 decoration: const InputDecoration(
                   hintText: "Search destinations...",
                   hintStyle: TextStyle(color: Colors.white54),
@@ -102,7 +108,7 @@ class _SearchScreenState extends State<SearchScreen> {
             ),
           ),
 
-          // --- CATEGORY CHIPS ---
+          // Horizontal Category Selection
           SizedBox(
             height: 60,
             child: ListView.builder(
@@ -129,7 +135,7 @@ class _SearchScreenState extends State<SearchScreen> {
             ),
           ),
 
-          // --- RESULTS VIEW ---
+          // Search Results Display Area
           Expanded(
             child: _isLoading
                 ? const Center(child: CircularProgressIndicator(color: Color(0xFF1CB5D1)))
@@ -151,6 +157,7 @@ class _SearchScreenState extends State<SearchScreen> {
     );
   }
 
+  /// Displays a placeholder view when no matching results are found.
   Widget _buildNotFoundView() {
     return Center(
       child: Column(
@@ -158,14 +165,18 @@ class _SearchScreenState extends State<SearchScreen> {
         children: [
           const Icon(Icons.sentiment_dissatisfied, size: 80, color: Colors.orangeAccent),
           const SizedBox(height: 10),
-          Text("No results for \"${_searchController.text}\"", style: const TextStyle(color: Colors.white70, fontSize: 16)),
+          Text(
+              "No results for \"${_searchController.text}\"",
+              style: const TextStyle(color: Colors.white70, fontSize: 16)
+          ),
         ],
       ),
     );
   }
 
+  /// Builds a card representing a single search result.
   Widget _buildAdvancedResultCard(Map place) {
-    // ✅ লোকেশন ফিক্স: মাল্টিপল কী চেক করা হচ্ছে যাতে Unknown না আসে
+    // Resolve the location string by checking various possible data keys
     String displayLocation = place['location'] ??
         place['location_address'] ??
         place['address'] ??
@@ -200,12 +211,22 @@ class _SearchScreenState extends State<SearchScreen> {
           child: Container(
             width: 60, height: 60, color: Colors.white12,
             child: (place['image_url'] != null && place['image_url'].toString().isNotEmpty)
-                ? Image.network(place['image_url'], fit: BoxFit.cover, errorBuilder: (c, e, s) => const Icon(Icons.broken_image))
+                ? Image.network(
+                place['image_url'],
+                fit: BoxFit.cover,
+                errorBuilder: (c, e, s) => const Icon(Icons.broken_image)
+            )
                 : const Icon(Icons.map, color: Color(0xFF1CB5D1)),
           ),
         ),
-        title: Text(place['name'] ?? "Unknown Place", style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18)),
-        subtitle: Text("$displayLocation • ${place['category'] ?? 'General'}", style: const TextStyle(color: Colors.white54)),
+        title: Text(
+            place['name'] ?? "Unknown Place",
+            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18)
+        ),
+        subtitle: Text(
+            "$displayLocation • ${place['category'] ?? 'General'}",
+            style: const TextStyle(color: Colors.white54)
+        ),
         trailing: const Icon(Icons.arrow_forward_ios, color: Color(0xFF1CB5D1), size: 18),
       ),
     );

@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
-import 'package:visibility_detector/visibility_detector.dart'; // Add this
+import 'package:visibility_detector/visibility_detector.dart';
 import 'login_screen.dart';
 import 'register_screen.dart';
 import 'profile_screen.dart';
-
+import 'config.dart';
+/// A screen that presents the user with the option to log in or register,
+/// featuring a continuous looping background video. Uses [VisibilityDetector]
+/// to pause the video when navigating away and resume when returning.
 class LoginRegisterScreen extends StatefulWidget {
   const LoginRegisterScreen({super.key});
 
@@ -14,7 +17,6 @@ class LoginRegisterScreen extends StatefulWidget {
 
 class _LoginRegisterScreenState extends State<LoginRegisterScreen> {
   late VideoPlayerController _controller;
-  bool _isScreenVisible = true; // Screen visible ache kina track rakhar jonno
 
   @override
   void initState() {
@@ -24,42 +26,40 @@ class _LoginRegisterScreenState extends State<LoginRegisterScreen> {
         _controller.play();
         _controller.setLooping(true);
         _controller.setVolume(1.0);
-        setState(() {});
+        if (mounted) {
+          setState(() {});
+        }
       });
   }
 
   @override
   void dispose() {
-    _controller.dispose(); //
+    _controller.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    // VisibilityDetector screen er visibility check kore
     return VisibilityDetector(
       key: const Key('login-register-key'),
       onVisibilityChanged: (visibilityInfo) {
         var visiblePercentage = visibilityInfo.visibleFraction * 100;
 
-        // Jodi screen 100% visible na thake (mane onno screen e geche), tobe pause koro
         if (visiblePercentage < 1) {
           if (mounted) {
             _controller.pause();
-            print("Video Paused - Screen Hidden");
+            debugPrint("Video Paused - Screen Hidden");
           }
         } else {
-          // Jodi user back ashe ebong screen dekha jay, tobe play koro
           if (mounted) {
             _controller.play();
-            print("Video Playing - Screen Visible");
+            debugPrint("Video Playing - Screen Visible");
           }
         }
       },
       child: Scaffold(
         body: Stack(
           children: [
-            // Background Video
             if (_controller.value.isInitialized)
               SizedBox.expand(
                 child: FittedBox(
@@ -72,14 +72,11 @@ class _LoginRegisterScreenState extends State<LoginRegisterScreen> {
                 ),
               ),
 
-            Container(color: Colors.black.withOpacity(0.3)), //
+            Container(color: Colors.black.withOpacity(0.3)),
 
             Column(
               children: [
-
                 const Spacer(),
-
-                // Bottom UI Section
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 35),
@@ -139,6 +136,7 @@ class _LoginRegisterScreenState extends State<LoginRegisterScreen> {
     );
   }
 
+  /// Builds a customized, flexible button for the login and registration options.
   Widget _buildButton({required String text, required Color bgColor, required Color textColor, required VoidCallback onTap}) {
     return ElevatedButton(
       onPressed: onTap,
@@ -147,12 +145,14 @@ class _LoginRegisterScreenState extends State<LoginRegisterScreen> {
         foregroundColor: textColor,
         padding: const EdgeInsets.symmetric(vertical: 18),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
-        elevation: 0, //
+        elevation: 0,
       ),
       child: Text(text, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
     );
   }
 
+  /// Builds a decorative image card widget.
+  /// Note: This widget is currently unused in the active build method, but retained for future layout iterations.
   Widget _buildImageCard(String path) {
     return Container(
       width: 300,

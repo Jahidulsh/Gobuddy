@@ -2,7 +2,9 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'login_screen.dart';
-
+import 'config.dart';
+/// A screen that allows users to edit their profile details, including
+/// their first name, last name, and display avatar.
 class EditProfileScreen extends StatefulWidget {
   const EditProfileScreen({super.key});
 
@@ -11,16 +13,14 @@ class EditProfileScreen extends StatefulWidget {
 }
 
 class _EditProfileScreenState extends State<EditProfileScreen> {
-  // আপনার Flask সার্ভারের URL (Emulator এর জন্য 10.0.2.2 ব্যবহার করুন)
-  final String baseUrl = "http://192.168.0.106:5000";
+  final String baseUrl = "${AppConfig.baseUrl}";
 
   final TextEditingController _firstNameController = TextEditingController();
   final TextEditingController _lastNameController = TextEditingController();
   String _fullName = "Loading...";
-  late String _userEmail; // Get from logged-in user
+  late String _userEmail;
   bool _isLoading = false;
-  
-  // Avatar related
+
   List<dynamic> _avatars = [];
   int? _selectedAvatarId;
   String _selectedAvatarLink = "";
@@ -29,13 +29,13 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   @override
   void initState() {
     super.initState();
-    // Get the actual logged-in user's email
     _userEmail = (LoginScreen.userEmail ?? "test@example.com").toLowerCase().trim();
     _loadUserData();
     _loadAvatars();
   }
 
-  // Load all available avatars from backend
+  /// Fetches the complete list of available avatars from the backend server.
+  /// Also triggers the loading of the user's current avatar upon completion.
   Future<void> _loadAvatars() async {
     setState(() => _isLoadingAvatars = true);
     try {
@@ -51,12 +51,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       debugPrint("Error loading avatars: $e");
       setState(() => _isLoadingAvatars = false);
     }
-    
-    // Load user's current avatar
+
     _loadUserAvatar();
   }
 
-  // Load user's currently selected avatar
+  /// Retrieves the currently selected avatar configuration for the logged-in user.
   Future<void> _loadUserAvatar() async {
     try {
       final response = await http.get(Uri.parse("$baseUrl/get_user_avatar?email=$_userEmail"));
@@ -74,7 +73,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     }
   }
 
-  // API থেকে প্রোফাইল ডেটা আনা
+  /// Retrieves the user's profile details (first name and last name) from the backend.
   Future<void> _loadUserData() async {
     setState(() => _isLoading = true);
     try {
@@ -97,11 +96,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     }
   }
 
-  // API এর মাধ্যমে ডেটা আপডেট করা
+  /// Submits the updated profile information and the selected avatar to the backend.
+  /// Navigates back to the previous screen upon success, returning `true` to indicate changes.
   Future<void> _saveData() async {
     setState(() => _isLoading = true);
     try {
-      // Save profile data
       final response = await http.post(
         Uri.parse("$baseUrl/update_profile"),
         headers: {"Content-Type": "application/json"},
@@ -116,7 +115,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         throw Exception("Failed to update profile");
       }
 
-      // Save avatar if selected
       if (_selectedAvatarId != null) {
         final avatarResponse = await http.post(
           Uri.parse("$baseUrl/save_user_avatar"),
@@ -135,7 +133,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text("Profile Updated Successfully!")),
         );
-        Navigator.pop(context, true); // Return true to signal avatar was updated
+        Navigator.pop(context, true);
       }
     } catch (e) {
       debugPrint("Error updating data: $e");
@@ -165,7 +163,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               ? const Center(child: CircularProgressIndicator(color: Colors.white))
               : Column(
             children: [
-              // --- HEADER SECTION ---
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
                 child: Row(
@@ -194,26 +191,25 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     children: [
                       const SizedBox(height: 20),
 
-                      // --- PROFILE PICTURE SECTION ---
                       Stack(
                         children: [
                           _selectedAvatarLink.isNotEmpty
                               ? CircleAvatar(
-                                  radius: 60,
-                                  backgroundImage: NetworkImage(_selectedAvatarLink),
-                                  onBackgroundImageError: (exception, stackTrace) {
-                                    debugPrint("Avatar load error: $exception");
-                                  },
-                                )
+                            radius: 60,
+                            backgroundImage: NetworkImage(_selectedAvatarLink),
+                            onBackgroundImageError: (exception, stackTrace) {
+                              debugPrint("Avatar load error: $exception");
+                            },
+                          )
                               : CircleAvatar(
-                                  radius: 60,
-                                  backgroundColor: Colors.grey[400],
-                                  child: Icon(
-                                    Icons.person,
-                                    size: 60,
-                                    color: Colors.grey[200],
-                                  ),
-                                ),
+                            radius: 60,
+                            backgroundColor: Colors.grey[400],
+                            child: Icon(
+                              Icons.person,
+                              size: 60,
+                              color: Colors.grey[200],
+                            ),
+                          ),
                         ],
                       ),
                       const SizedBox(height: 10),
@@ -224,13 +220,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       ),
                       const SizedBox(height: 30),
 
-                      // --- INPUT FIELDS ---
                       _buildInputField("First Name", _firstNameController),
                       _buildInputField("Last Name", _lastNameController),
 
                       const SizedBox(height: 30),
 
-                      // --- AVATAR SELECTION ---
                       const Align(
                         alignment: Alignment.centerLeft,
                         child: Text(
@@ -242,49 +236,49 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       _isLoadingAvatars
                           ? const Center(child: CircularProgressIndicator())
                           : _avatars.isEmpty
-                              ? const Center(
-                                  child: Text(
-                                    "No avatars available",
-                                    style: TextStyle(color: Colors.grey),
+                          ? const Center(
+                        child: Text(
+                          "No avatars available",
+                          style: TextStyle(color: Colors.grey),
+                        ),
+                      )
+                          : SizedBox(
+                        height: 100,
+                        child: ListView.builder(
+                          scrollDirection: Axis.horizontal,
+                          itemCount: _avatars.length,
+                          itemBuilder: (context, index) {
+                            final avatar = _avatars[index];
+                            final isSelected = _selectedAvatarId == avatar['id'];
+                            return GestureDetector(
+                              onTap: () {
+                                setState(() {
+                                  _selectedAvatarId = avatar['id'];
+                                  _selectedAvatarLink = avatar['link'];
+                                });
+                              },
+                              child: Container(
+                                margin: const EdgeInsets.symmetric(horizontal: 8),
+                                padding: const EdgeInsets.all(4),
+                                decoration: BoxDecoration(
+                                  border: Border.all(
+                                    color: isSelected ? Colors.white : Colors.transparent,
+                                    width: 3,
                                   ),
-                                )
-                              : SizedBox(
-                                  height: 100,
-                                  child: ListView.builder(
-                                    scrollDirection: Axis.horizontal,
-                                    itemCount: _avatars.length,
-                                    itemBuilder: (context, index) {
-                                      final avatar = _avatars[index];
-                                      final isSelected = _selectedAvatarId == avatar['id'];
-                                      return GestureDetector(
-                                        onTap: () {
-                                          setState(() {
-                                            _selectedAvatarId = avatar['id'];
-                                            _selectedAvatarLink = avatar['link'];
-                                          });
-                                        },
-                                        child: Container(
-                                          margin: const EdgeInsets.symmetric(horizontal: 8),
-                                          padding: const EdgeInsets.all(4),
-                                          decoration: BoxDecoration(
-                                            border: Border.all(
-                                              color: isSelected ? Colors.white : Colors.transparent,
-                                              width: 3,
-                                            ),
-                                            shape: BoxShape.circle,
-                                          ),
-                                          child: CircleAvatar(
-                                            radius: 40,
-                                            backgroundImage: NetworkImage(avatar['link']),
-                                            onBackgroundImageError: (exception, stackTrace) {
-                                              debugPrint("Avatar load error: $exception");
-                                            },
-                                          ),
-                                        ),
-                                      );
-                                    },
-                                  ),
+                                  shape: BoxShape.circle,
                                 ),
+                                child: CircleAvatar(
+                                  radius: 40,
+                                  backgroundImage: NetworkImage(avatar['link']),
+                                  onBackgroundImageError: (exception, stackTrace) {
+                                    debugPrint("Avatar load error: $exception");
+                                  },
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
 
                       const SizedBox(height: 30),
                     ],
@@ -298,6 +292,14 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     );
   }
 
+  /// Helper method to construct styled text input fields.
+  ///
+  /// Parameters:
+  ///   label (String): The text label displayed above the input field.
+  ///   controller (TextEditingController): The controller tied to the text field.
+  ///
+  /// Returns:
+  ///   Widget: A styled column containing the label and input box.
   Widget _buildInputField(String label, TextEditingController controller) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

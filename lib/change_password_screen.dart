@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'login_screen.dart';
+import 'config.dart';
 
+/// A screen that allows users to securely change their account password.
 class ChangePasswordScreen extends StatefulWidget {
   const ChangePasswordScreen({super.key});
 
@@ -19,7 +21,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
   final TextEditingController _newPasswordController = TextEditingController();
   final TextEditingController _confirmPasswordController = TextEditingController();
 
-  final String baseUrl = "http://192.168.0.106:5000";
+  final String baseUrl = "${AppConfig.baseUrl}";
 
   @override
   void dispose() {
@@ -29,8 +31,12 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     super.dispose();
   }
 
+  /// Validates user input and sends a request to the backend API
+  /// to update the user's password.
+  ///
+  /// Returns:
+  ///   Future<void>: Completes when the password change network request is finished.
   Future<void> _changePassword() async {
-    // Validate inputs
     if (_currentPasswordController.text.isEmpty) {
       _showSnackBar("Please enter current password", Colors.red);
       return;
@@ -78,11 +84,9 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
 
       if (response.statusCode == 200 && data["status"] == "success") {
         _showSnackBar(data["message"], Colors.green);
-        // Clear fields
         _currentPasswordController.clear();
         _newPasswordController.clear();
         _confirmPasswordController.clear();
-        // Go back after a short delay
         Future.delayed(const Duration(milliseconds: 500), () {
           if (mounted) Navigator.pop(context);
         });
@@ -97,6 +101,11 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     }
   }
 
+  /// Displays a brief message at the bottom of the screen.
+  ///
+  /// Parameters:
+  ///   message (String): The text to be displayed.
+  ///   color (Color): The background color of the snackbar.
   void _showSnackBar(String message, Color color) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -110,9 +119,9 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA), // Light background behind the card
+      backgroundColor: const Color(0xFFF8F9FA),
       appBar: AppBar(
-        backgroundColor: const Color(0xFF3285E1), // Blue header to match theme
+        backgroundColor: const Color(0xFF3285E1),
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.black),
@@ -121,47 +130,39 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
       ),
       body: Stack(
         children: [
-          // Top Blue Background Section
           Container(
-            height: 150, // Height ektu bariyechi jate background chobi-ti bhalo bojha jay
+            height: 150,
             width: double.infinity,
-            decoration: BoxDecoration(
-
+            decoration: const BoxDecoration(
               image: DecorationImage(
-                image: const AssetImage("assets/header_bg.jpg"), // Apnar background image path
+                image: AssetImage("assets/header_bg.jpg"),
                 fit: BoxFit.cover,
-                opacity: 0.3, // Image-er upor blue tint rakhar jonno opacity koman thakbe
+                opacity: 0.3,
               ),
             ),
           ),
-
           SingleChildScrollView(
             child: Column(
               children: [
-                // --- LOGO SECTION (Updated with Image) ---
                 const SizedBox(height: 100),
                 Center(
                   child: Image.asset(
-                    "assets/logo2.png", // Apnar logo image-er path eikhane thakbe
-                    height: 60,        // Design onujayi height adjust kora hoyeche
+                    "assets/logo2.png",
+                    height: 60,
                     fit: BoxFit.contain,
                     errorBuilder: (context, error, stackTrace) {
-                      // Jodi chobi na pay, tobe eiti back-up hishabe purono text logo dekhabe
-                      return Row(
+                      return const Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          const Text("G", style: TextStyle(fontSize: 35, fontWeight: FontWeight.bold, color: Colors.black)),
-                          const Icon(Icons.travel_explore, color: Color(0xFF00D2A0), size: 35),
-                          const Text("Buddy", style: TextStyle(fontSize: 35, fontWeight: FontWeight.bold, color: Colors.black)),
+                          Text("G", style: TextStyle(fontSize: 35, fontWeight: FontWeight.bold, color: Colors.black)),
+                          Icon(Icons.travel_explore, color: Color(0xFF00D2A0), size: 35),
+                          Text("Buddy", style: TextStyle(fontSize: 35, fontWeight: FontWeight.bold, color: Colors.black)),
                         ],
                       );
                     },
                   ),
                 ),
-
                 const SizedBox(height: 30),
-
-                // --- MAIN WHITE CARD ---
                 Container(
                   margin: const EdgeInsets.symmetric(horizontal: 20),
                   padding: const EdgeInsets.all(25),
@@ -184,8 +185,6 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                         style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
                       ),
                       const SizedBox(height: 30),
-
-                      // --- CURRENT PASSWORD FIELD ---
                       _buildPasswordField(
                         controller: _currentPasswordController,
                         label: "Current Password",
@@ -193,8 +192,6 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                         isObscure: true,
                         showSuffix: false,
                       ),
-
-                      // --- NEW PASSWORD FIELD ---
                       _buildPasswordField(
                         controller: _newPasswordController,
                         label: "New Password",
@@ -205,8 +202,6 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                           setState(() => _isNewPasswordVisible = !_isNewPasswordVisible);
                         },
                       ),
-
-                      // --- CONFIRM PASSWORD FIELD ---
                       _buildPasswordField(
                         controller: _confirmPasswordController,
                         label: "Confirm New Password",
@@ -217,10 +212,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                           setState(() => _isConfirmPasswordVisible = !_isConfirmPasswordVisible);
                         },
                       ),
-
                       const SizedBox(height: 20),
-
-                      // --- UPDATE BUTTON ---
                       SizedBox(
                         width: double.infinity,
                         height: 55,
@@ -234,16 +226,16 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                           ),
                           child: _isLoading
                               ? const SizedBox(
-                                  height: 20,
-                                  width: 20,
-                                  child: CircularProgressIndicator(
-                                    valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                                  ),
-                                )
+                            height: 20,
+                            width: 20,
+                            child: CircularProgressIndicator(
+                              valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                            ),
+                          )
                               : const Text(
-                                  "Update Password",
-                                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white),
-                                ),
+                            "Update Password",
+                            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white),
+                          ),
                         ),
                       ),
                     ],
@@ -257,7 +249,18 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     );
   }
 
-  // --- REUSABLE INPUT FIELD BUILDER ---
+  /// Builds a standardized custom text field widget used for password inputs.
+  ///
+  /// Parameters:
+  ///   controller (TextEditingController): The controller for the text field.
+  ///   label (String): The placeholder hint text.
+  ///   icon (IconData): The leading icon for the field.
+  ///   isObscure (bool): Whether the text should be hidden (for passwords).
+  ///   showSuffix (bool): Whether to show the visibility toggle icon.
+  ///   onSuffixTap (VoidCallback?): The action to perform when the suffix icon is tapped.
+  ///
+  /// Returns:
+  ///   Widget: A styled container housing the text input field.
   Widget _buildPasswordField({
     required TextEditingController controller,
     required String label,
@@ -286,9 +289,9 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
           prefixIcon: Icon(icon, color: Colors.grey),
           suffixIcon: showSuffix
               ? IconButton(
-                  icon: Icon(isObscure ? Icons.toggle_off : Icons.toggle_on, color: Colors.grey, size: 30),
-                  onPressed: onSuffixTap,
-                )
+            icon: Icon(isObscure ? Icons.toggle_off : Icons.toggle_on, color: Colors.grey, size: 30),
+            onPressed: onSuffixTap,
+          )
               : null,
           border: InputBorder.none,
           contentPadding: const EdgeInsets.symmetric(vertical: 15),

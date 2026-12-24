@@ -2,7 +2,9 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'login_screen.dart';
-
+import 'config.dart';
+/// A screen that displays the logged-in user's account information,
+/// including their fetched full name, email, and assigned avatar.
 class AccountInformationScreen extends StatefulWidget {
   const AccountInformationScreen({super.key});
 
@@ -22,9 +24,14 @@ class _AccountInformationScreenState extends State<AccountInformationScreen> {
     _loadAccountInfo();
   }
 
+  /// Fetches the user's profile data (first name and last name) from the backend.
+  /// Formats the result into a single full name string.
+  ///
+  /// Returns:
+  ///   Future<void>: Completes when the network request and state update are finished.
   Future<void> _loadAccountInfo() async {
     _email = LoginScreen.userEmail ?? "siam123@gmail.com";
-    final url = Uri.parse("http://192.168.0.100:5000/get_profile?email=$_email");
+    final url = Uri.parse("${AppConfig.baseUrl}/get_profile?email=$_email");
 
     try {
       final response = await http.get(url);
@@ -56,17 +63,20 @@ class _AccountInformationScreenState extends State<AccountInformationScreen> {
       }
     }
 
-    // Load avatar
     await _loadUserAvatar();
-    
+
     if (mounted) {
       setState(() => _isLoading = false);
     }
   }
 
+  /// Fetches the user's custom avatar image link from the backend.
+  ///
+  /// Returns:
+  ///   Future<void>: Completes when the avatar link is retrieved and state is updated.
   Future<void> _loadUserAvatar() async {
     try {
-      final response = await http.get(Uri.parse("http://192.168.0.106:5000/get_user_avatar?email=$_email"));
+      final response = await http.get(Uri.parse("${AppConfig.baseUrl}/get_user_avatar?email=$_email"));
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
         if (mounted && data['link'] != null && data['link'].toString().isNotEmpty) {
@@ -80,6 +90,13 @@ class _AccountInformationScreenState extends State<AccountInformationScreen> {
     }
   }
 
+  /// Builds the visual interface for the Account Information screen.
+  ///
+  /// Parameters:
+  ///   context (BuildContext): The build context provided by Flutter.
+  ///
+  /// Returns:
+  ///   Widget: The rendered Scaffold containing the user's details.
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -96,7 +113,6 @@ class _AccountInformationScreenState extends State<AccountInformationScreen> {
         child: SafeArea(
           child: Column(
             children: [
-              // Header
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
                 child: Row(
@@ -114,12 +130,11 @@ class _AccountInformationScreenState extends State<AccountInformationScreen> {
                         color: Colors.white,
                       ),
                     ),
-                    const SizedBox(width: 48), // For alignment
+                    const SizedBox(width: 48),
                   ],
                 ),
               ),
 
-              // Account Info Section
               Expanded(
                 child: SingleChildScrollView(
                   padding: const EdgeInsets.symmetric(horizontal: 25),
@@ -127,28 +142,26 @@ class _AccountInformationScreenState extends State<AccountInformationScreen> {
                     children: [
                       const SizedBox(height: 40),
 
-                      // Profile Circle
                       _avatarLink.isNotEmpty
                           ? CircleAvatar(
-                              radius: 50,
-                              backgroundImage: NetworkImage(_avatarLink),
-                              onBackgroundImageError: (exception, stackTrace) {
-                                debugPrint("Avatar load error: $exception");
-                              },
-                            )
+                        radius: 50,
+                        backgroundImage: NetworkImage(_avatarLink),
+                        onBackgroundImageError: (exception, stackTrace) {
+                          debugPrint("Avatar load error: $exception");
+                        },
+                      )
                           : CircleAvatar(
-                              radius: 50,
-                              backgroundColor: Colors.grey[400],
-                              child: Icon(
-                                Icons.person,
-                                size: 50,
-                                color: Colors.grey[200],
-                              ),
-                            ),
+                        radius: 50,
+                        backgroundColor: Colors.grey[400],
+                        child: Icon(
+                          Icons.person,
+                          size: 50,
+                          color: Colors.grey[200],
+                        ),
+                      ),
 
                       const SizedBox(height: 30),
 
-                      // Full Name Card
                       Container(
                         padding: const EdgeInsets.all(20),
                         decoration: BoxDecoration(
@@ -170,20 +183,19 @@ class _AccountInformationScreenState extends State<AccountInformationScreen> {
                             _isLoading
                                 ? const CircularProgressIndicator()
                                 : Text(
-                                    _fullName,
-                                    style: const TextStyle(
-                                      fontSize: 18,
-                                      fontWeight: FontWeight.bold,
-                                      color: Colors.black,
-                                    ),
-                                  ),
+                              _fullName,
+                              style: const TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.black,
+                              ),
+                            ),
                           ],
                         ),
                       ),
 
                       const SizedBox(height: 20),
 
-                      // Email Card
                       Container(
                         padding: const EdgeInsets.all(20),
                         decoration: BoxDecoration(
@@ -216,7 +228,6 @@ class _AccountInformationScreenState extends State<AccountInformationScreen> {
 
                       const SizedBox(height: 40),
 
-                      // Info Message
                       Container(
                         padding: const EdgeInsets.all(15),
                         decoration: BoxDecoration(

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
-
+import 'config.dart';
+/// A screen that allows users to create a new account by providing an email and password.
+/// It validates inputs in real-time and communicates with the backend API.
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
 
@@ -16,11 +18,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   bool isLoading = false;
 
-  // Password show/hide korar jonno states
+  // States to manage password visibility toggle
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
 
-  // Real-time Validation States
+  // States for real-time input validation
   bool isMinLength = false;
   bool hasNoSpace = true;
   bool isGmail = false;
@@ -61,8 +63,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
     setState(() => isLoading = true);
 
     try {
-      // Backend IP address
-      final url = Uri.parse('http://192.168.0.100:5000/register');
+      // Endpoint URL for user registration
+      final url = Uri.parse('${AppConfig.baseUrl}/register');
 
       final response = await http.post(
         url,
@@ -180,7 +182,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
           hintText: hint,
           contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
           border: InputBorder.none,
-          // Password field hole Eye icon dekhabe
+          // Show the visibility icon only for password fields
           suffixIcon: isPasswordField
               ? IconButton(
             icon: Icon(obscureText ? Icons.visibility_off : Icons.visibility, color: const Color(0xFF1CB5D1)),

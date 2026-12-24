@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 import 'trip_planning_screen.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
-import 'login_screen.dart'; // Email access করার জন্য
+import 'login_screen.dart';
 import 'chat_overlay.dart';
-
+import 'config.dart';
+/// A screen that displays detailed information about a specific location,
+/// allowing users to view its description, toggle its favorite status,
+/// or add it to their trip itinerary.
 class DetailScreen extends StatefulWidget {
   final Map place;
   final bool isSelectionMode;
@@ -29,11 +32,12 @@ class _DetailScreenState extends State<DetailScreen> {
     _checkIfFavorite();
   }
 
-  // ✅ Check if location is already in favorites
+  /// Queries the backend database to determine if the current location
+  /// is already saved in the user's favorites list.
   Future<void> _checkIfFavorite() async {
     String email = LoginScreen.userEmail ?? "siam123@gmail.com";
     String name = widget.place['name'] ?? "Unknown";
-    final url = Uri.parse("http://192.168.0.106:5000/check_favourite/$email/$name");
+    final url = Uri.parse("${AppConfig.baseUrl}/check_favourite/$email/$name");
 
     try {
       final response = await http.get(url);
@@ -51,20 +55,20 @@ class _DetailScreenState extends State<DetailScreen> {
     }
   }
 
-  // ✅ Toggle favorite (add or remove)
+  /// Toggles the favorite status of the location.
+  /// If it is already a favorite, it removes it; otherwise, it adds it.
   Future<void> _toggleFavorite() async {
     if (isFavorite && favoriteId != null) {
-      // Remove from favorites
       _removeFavorite();
     } else {
-      // Add to favorites
       _addFavorite();
     }
   }
 
-  // ✅ Add to favorites
+  /// Sends a POST request to the backend to save the current location
+  /// to the logged-in user's favorites list.
   Future<void> _addFavorite() async {
-    final url = Uri.parse("http://192.168.0.106:5000/add_favourite");
+    final url = Uri.parse("${AppConfig.baseUrl}/add_favourite");
     try {
       final response = await http.post(
         url,
@@ -100,11 +104,12 @@ class _DetailScreenState extends State<DetailScreen> {
     }
   }
 
-  // ✅ Remove from favorites
+  /// Sends a DELETE request to the backend to remove the current location
+  /// from the user's favorites list using its unique ID.
   Future<void> _removeFavorite() async {
     if (favoriteId == null) return;
-    
-    final url = Uri.parse("http://192.168.0.106:5000/delete_favourite/$favoriteId");
+
+    final url = Uri.parse("${AppConfig.baseUrl}/delete_favourite/$favoriteId");
     try {
       final response = await http.delete(url);
       if (response.statusCode == 200) {
@@ -123,7 +128,14 @@ class _DetailScreenState extends State<DetailScreen> {
     }
   }
 
-  // ✅ Description text-এর ভেতরে Estimated Value bold করার helper function
+  /// Parses the description text to find and apply bold styling
+  /// to any "Estimated Value" information.
+  ///
+  /// Parameters:
+  ///   text (String): The full description text to parse.
+  ///
+  /// Returns:
+  ///   List<TextSpan>: A list of styled text spans ready to be rendered in a RichText widget.
   List<TextSpan> _formatDescription(String text) {
     List<TextSpan> spans = [];
     final regExp = RegExp(r"(Estimated Value:.*)", caseSensitive: false);
@@ -153,7 +165,6 @@ class _DetailScreenState extends State<DetailScreen> {
   Widget build(BuildContext context) {
     String description = widget.place['description'] ?? "No description available.";
 
-    // ✅ লোকেশন ফিক্স: মাল্টিপল কী চেক করা হচ্ছে যাতে Unknown না আসে
     String displayLocation = widget.place['location'] ??
         widget.place['location_address'] ??
         widget.place['address'] ??

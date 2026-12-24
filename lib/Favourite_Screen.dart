@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'login_screen.dart';
-
+import 'config.dart';
+/// A screen that retrieves and displays a list of the user's favorited locations.
+/// Users can tap to expand cards for more details or remove items from their favorites.
 class FavouriteScreen extends StatefulWidget {
   const FavouriteScreen({super.key});
 
@@ -21,10 +23,10 @@ class _FavouriteScreenState extends State<FavouriteScreen> {
     _fetchFavourites();
   }
 
-  // --- API: ফেভারিট লিস্ট নিয়ে আসা ---
+  /// Fetches the list of favorite locations for the logged-in user from the backend server.
   Future<void> _fetchFavourites() async {
     String email = LoginScreen.userEmail ?? "siam123@gmail.com";
-    final url = Uri.parse("http://192.168.0.106:5000/get_favourites/$email");
+    final url = Uri.parse("${AppConfig.baseUrl}/get_favourites/$email");
 
     try {
       final response = await http.get(url);
@@ -42,9 +44,13 @@ class _FavouriteScreenState extends State<FavouriteScreen> {
     }
   }
 
-  // --- API: ফেভারিট ডিলিট করা ---
+  /// Sends a DELETE request to the backend to remove a specific location
+  /// from the user's favorites list using its unique ID, then refreshes the list.
+  ///
+  /// Parameters:
+  ///   id (int): The unique database ID of the favorite entry.
   Future<void> _removeFavourite(int id) async {
-    final url = Uri.parse("http://192.168.0.106:5000/delete_favourite/$id");
+    final url = Uri.parse("${AppConfig.baseUrl}/delete_favourite/$id");
     try {
       final response = await http.delete(url);
       if (response.statusCode == 200) {
@@ -54,7 +60,7 @@ class _FavouriteScreenState extends State<FavouriteScreen> {
             backgroundColor: Colors.red,
           ),
         );
-        _fetchFavourites(); // লিস্ট রিফ্রেশ করা
+        _fetchFavourites();
       }
     } catch (e) {
       debugPrint("Delete Error: $e");
@@ -86,28 +92,33 @@ class _FavouriteScreenState extends State<FavouriteScreen> {
           ? const Center(child: CircularProgressIndicator(color: Colors.white))
           : favourites.isEmpty
           ? const Center(
-              child: Text(
-                "No favorites added yet!",
-                style: TextStyle(color: Colors.white),
-              ),
-            )
+        child: Text(
+          "No favorites added yet!",
+          style: TextStyle(color: Colors.white),
+        ),
+      )
           : ListView.builder(
-              padding: const EdgeInsets.all(15),
-              itemCount: favourites.length,
-              itemBuilder: (context, index) {
-                final item = favourites[index];
-                bool isExpanded = expandedIndex == index;
+        padding: const EdgeInsets.all(15),
+        itemCount: favourites.length,
+        itemBuilder: (context, index) {
+          final item = favourites[index];
+          bool isExpanded = expandedIndex == index;
 
-                return GestureDetector(
-                  onTap: () =>
-                      setState(() => expandedIndex = isExpanded ? null : index),
-                  child: _buildFavouriteCard(item, isExpanded),
-                );
-              },
-            ),
+          return GestureDetector(
+            onTap: () =>
+                setState(() => expandedIndex = isExpanded ? null : index),
+            child: _buildFavouriteCard(item, isExpanded),
+          );
+        },
+      ),
     );
   }
 
+  /// Builds an animated, expandable card widget for a specific favorite item.
+  ///
+  /// Parameters:
+  ///   item (Map<String, dynamic>): The data map representing the favorite location.
+  ///   isExpanded (bool): Indicates whether the card is currently expanded to show details.
   Widget _buildFavouriteCard(Map<String, dynamic> item, bool isExpanded) {
     String imageUrl = item['image_url'] ?? "https://via.placeholder.com/400";
 
@@ -137,7 +148,6 @@ class _FavouriteScreenState extends State<FavouriteScreen> {
             ),
             child: Stack(
               children: [
-                // ডিলিট বাটন (ডান দিকে উপরে)
                 Positioned(
                   top: 10,
                   right: 10,
