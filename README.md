@@ -1,4 +1,4 @@
-﻿# GoBuddy (SDP-300)
+# GoBuddy (SDP-300)
 
 Cross-platform mobile application built with **Flutter** and backed by a **FastAPI** REST API with **SQLite** storage.
 
@@ -13,7 +13,7 @@ Cross-platform mobile application built with **Flutter** and backed by a **FastA
 
     cd gobuddy_backend
     pip install -r requirements.txt
-    uvicorn main:app --reload
+    python app.py
 
 ### 2. Mobile App (Flutter)
 
