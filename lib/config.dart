@@ -1,9 +1,13 @@
 // lib/config.dart
 
+/// Addresses of the FastAPI backend (gobuddy_backend/app.py).
+///
+/// Android emulator: 10.0.2.2 points to your own computer.
+/// Real phone: use your computer's Wi-Fi address, for example
+/// http://192.168.0.10:5000 (phone and computer on the same network).
 class AppConfig {
-  // Door 5000: For app.py (Login, Register, Profiles, etc.)
-  static const String baseUrl = "http://10.157.23.150:5000";
+  static const String baseUrl = "http://10.0.2.2:5000";
 
-  // Door 8000: For main.py (AI Chatbot, Search, or whatever is in main.py)
-  static const String chatBaseUrl = "http://10.157.23.150:8000";
+  // The AI chat runs in the same backend, so it uses the same address.
+  static const String chatBaseUrl = baseUrl;
 }
