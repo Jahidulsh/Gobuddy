@@ -1,3 +1,5 @@
+<a href="https://jahidulsh.github.io/#gobuddy"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/desk-dark.webp"><img src="docs/desk-light.webp" alt="A phone on a wooden stand that shows a trip with three stops on a map" width="100%"></picture></a>
+
 # GoBuddy
 
 A travel assistant app for Bangladesh. Travellers can search places, plan a trip day by day, track a budget, save favourites, browse tour packages and ask an AI chat for travel advice.
