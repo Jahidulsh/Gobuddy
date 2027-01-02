@@ -38,6 +38,11 @@ app.add_middleware(
 # Fetch the Groq API key from environment variables
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
 GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions"
+# Groq switched off llama-3.1-8b-instant on 16 August 2026. This is the replacement that Groq recommends.
+# If a model is switched off again, write another name into .env. No code change is needed.
+GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-20b")
+# This model thinks before it answers. "low" keeps the answers quick and complete.
+MODEL_OPTIONS = {"reasoning_effort": "low"} if "gpt-oss" in GROQ_MODEL else {}
 
 if not GROQ_API_KEY:
     print("WARNING: GROQ_API_KEY not set! Please set it in your .env file")
@@ -268,9 +273,10 @@ async def ask_ai_with_history(chat_request: ChatRequest):
             "Content-Type": "application/json"
         }
         payload = {
-            "model": "llama-3.1-8b-instant",
+            "model": GROQ_MODEL,
+            **MODEL_OPTIONS,
             "messages": api_messages,
-            "max_tokens": 1000,
+            "max_completion_tokens": 1000,
             "temperature": 0.6,
             "top_p": 0.8
         }
@@ -301,9 +307,10 @@ async def ask_ai(prompt: str):
             "Content-Type": "application/json"
         }
         payload = {
-            "model": "llama-3.1-8b-instant",
+            "model": GROQ_MODEL,
+            **MODEL_OPTIONS,
             "messages": [{"role": "user", "content": prompt}],
-            "max_tokens": 1024,
+            "max_completion_tokens": 1024,
             "temperature": 0.7
         }
 

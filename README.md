@@ -16,7 +16,7 @@ Team university project (SDP-300, BUBT), 2026.
 | Backend | Python, FastAPI, 27 REST endpoints |
 | Database | SQLite, 9 tables |
 | Passwords | bcrypt hashing through passlib |
-| AI chat | Groq API |
+| AI chat | Groq API, model `openai/gpt-oss-20b` (you can change it in `.env`) |
 
 ## Database
 
